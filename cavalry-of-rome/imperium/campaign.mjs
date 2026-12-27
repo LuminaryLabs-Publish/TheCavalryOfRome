@@ -1,0 +1,477 @@
+import { createEngine, defineDomainServiceKit } from "../vendor/runtime.mjs";
+import {
+  theaters,
+  mapFor,
+  encounter,
+  route,
+  prices,
+  ranks,
+  names,
+} from "./war.mjs";
+import {
+  startCampaignBattle,
+  actCampaign,
+  isValidCampaignModel,
+} from "../multiplayer/campaign-session.mjs";
+import {
+  reachableHexes,
+  attackableUnits,
+  hexDistance,
+  UNIT_STATS,
+} from "../tactical/hex-combat.mjs";
+import {
+  dispatchMultiplayerAction,
+  DOCTRINE_DEFS,
+} from "../multiplayer/turn-rules.mjs";
+const clone = structuredClone;
+const check = (ok, why) => {
+  if (!ok) throw Error(why);
+};
+export const alive = (u) => u.strength > 0 && u.status === "ready";
+const opening = ["heavy", "medium", "light", "medium"];
+const levy = (s, type) =>
+  s.roster.push({ type, hp: 6, id: "ala-" + ++s.serial });
+function begin(difficulty = "normal", chapter = 0) {
+  check(["normal", "veteran"].includes(difficulty), "Invalid difficulty");
+  const s = {
+    version: 1,
+    chapter,
+    phase: "map",
+    held: [0],
+    difficulty,
+    serial: 0,
+    gold: difficulty === "normal" ? 90 : 62,
+    supply: 7,
+    day: 1,
+    morale: 78,
+    stance: 0,
+    roster: [],
+    target: 1,
+    session: null,
+    model: null,
+    record: [],
+    report: null,
+    perks: [0, 0, 0],
+    fame: 0,
+  };
+  opening.forEach((t) => levy(s, t));
+  return s;
+}
+const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+export function validate(s) {
+  check(
+    s?.version === 1 &&
+      integer(s.chapter, 0, theaters.length - 1) &&
+      ["map", "battle", "report", "chapter", "lost", "victory"].includes(
+        s.phase,
+      ),
+    "Invalid campaign",
+  );
+  check(
+    Array.isArray(s.held) &&
+      s.held[0] === 0 &&
+      s.held.every((i) => integer(i, 0, 10)) &&
+      new Set(s.held).size === s.held.length,
+    "Invalid territories",
+  );
+  check(
+    integer(s.target, 0, 10) &&
+      integer(s.stance, 0, 2) &&
+      integer(s.gold, 0, 1e6) &&
+      integer(s.supply, 0, 20) &&
+      integer(s.morale, 0, 100) &&
+      integer(s.day, 1, 40) &&
+      integer(s.serial, 4, 1e6) &&
+      integer(s.fame, 0, 1e6),
+    "Invalid stores",
+  );
+  check(
+    ["normal", "veteran"].includes(s.difficulty) &&
+      Array.isArray(s.record) &&
+      s.perks.length === 3 &&
+      s.perks.every((n) => integer(n, 0, 12)),
+    "Invalid history",
+  );
+  check(
+    (!s.model || isValidCampaignModel(s.model)) &&
+      s.roster.length <= 8 &&
+      s.roster.every(
+        (u) =>
+          ranks.includes(u.type) &&
+          integer(u.hp, 1, 6) &&
+          /^ala-\d+$/.test(u.id),
+      ) &&
+      new Set(s.roster.map((u) => u.id)).size === s.roster.length,
+    "Invalid formations",
+  );
+  check(!!s.session === (s.phase === "battle"), "Invalid encounter");
+  if (s.session) {
+    const t = s.session.battle,
+      b = t.battle;
+    check(
+      isValidCampaignModel(s.session.model) &&
+        b.phase === "attacker" &&
+        !b.outcome &&
+        b.radius === 4 &&
+        integer(b.turn, 1, 20) &&
+        route(s, s.target) === "Open",
+      "Invalid battle",
+    );
+    const initial = encounter(s).board;
+    check(
+      JSON.stringify(b.features) === JSON.stringify(initial.featureCells) &&
+        JSON.stringify(b.blockedCells) === JSON.stringify(initial.blockedCells),
+      "Invalid board",
+    );
+    const used = new Set();
+    check(
+      b.units.length === initial.cells.length &&
+        b.units.every((u, i) => {
+          const a = initial.cells[i],
+            k = u.q + "," + u.r;
+          if (alive(u)) {
+            if (used.has(k) || b.blockedCells.includes(k)) return false;
+            used.add(k);
+          }
+          return (
+            a.unitId === u.id &&
+            a.unitType === u.type &&
+            a.side === u.side &&
+            integer(u.q, -4, 4) &&
+            integer(u.r, -4, 4) &&
+            Math.abs(u.q + u.r) <= 4 &&
+            integer(u.strength, 0, 6) &&
+            integer(u.morale, 0, 100)
+          );
+        }),
+      "Invalid positions",
+    );
+    for (const p of Object.values(t.players))
+      check(
+        integer(p.command, 0, 6) &&
+          integer(p.supply, 0, 6) &&
+          integer(p.momentum, 0, 4) &&
+          [...p.hand, ...p.drawPile, ...p.discardPile].every((c) =>
+            Object.hasOwn(DOCTRINE_DEFS, c.type),
+          ),
+        "Invalid deck",
+      );
+  }
+  return s;
+}
+export function readSave(storage) {
+  for (let key of ["rome.1", "rome.backup"])
+    try {
+      const raw = storage.getItem(key);
+      if (raw)
+        return {
+          state: validate(JSON.parse(raw)),
+          backup: key.endsWith("backup"),
+        };
+    } catch {}
+  return {};
+}
+export function writeSave(storage, s) {
+  try {
+    const old = storage.getItem("rome.1");
+    if (old) {
+      try {
+        validate(JSON.parse(old));
+        storage.setItem("rome.backup", old);
+      } catch {}
+    }
+    storage.setItem("rome.1", JSON.stringify(validate(s)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+function closeBattle(s, map) {
+  const b = s.session.battle.battle,
+    win = b.outcome === "attacker",
+    town = map.sites[s.target],
+    before = s.roster.length;
+  for (const u of s.roster) {
+    const fighter = b.units.find((f) => f.id === u.id);
+    u.hp = fighter.strength;
+  }
+  s.roster = s.roster.filter((u) => u.hp > 0);
+  const lost = before - s.roster.length;
+  s.morale = Math.max(0, Math.min(100, s.morale + (win ? 5 : -21) - lost * 3));
+  s.model = s.session.model;
+  s.session = null;
+  const old = s.gold;
+  if (win) {
+    s.held.push(town.i);
+    s.fame += 10 + town.foes * 3 + Math.max(0, 7 - b.turn);
+    s.gold += 13 + town.foes * 2 + s.perks[0] * 2;
+    if (town.kind === 0) s.supply = Math.min(20, s.supply + 2);
+    if (town.kind === 1) s.gold += 30;
+    if (town.kind === 2) s.morale = Math.min(100, s.morale + 8);
+    if (town.kind === 3) {
+      if (s.roster.length < 8) levy(s, "medium");
+      else s.gold += 23;
+    }
+    if (town.kind === 5) {
+      s.gold += 18;
+      s.supply = Math.min(20, s.supply + 1);
+    }
+  }
+  s.report = {
+    chapter: s.chapter,
+    target: s.target,
+    lost,
+    rounds: b.turn,
+    gold: s.gold - old,
+    win,
+    day: s.day,
+  };
+  s.record.push(s.report);
+  s.phase = "report";
+}
+export function advise(t) {
+  const b = t.battle,
+    p = t.players.attacker;
+  if (!p.doctrinePlayed) {
+    for (const c of p.hand) {
+      const action = { type: "play-doctrine", instanceId: c.instanceId };
+      if (dispatchMultiplayerAction(t, "attacker", action).accepted)
+        return action;
+    }
+  }
+  if (p.momentum >= 2 && p.command <= 1 && !p.surged) return { type: "surge" };
+  const options = [],
+    enemies = b.units.filter((u) => alive(u) && u.side === "defender");
+  for (const u of b.units.filter((u) => alive(u) && u.side === "attacker")) {
+    const stats = UNIT_STATS[u.type];
+    if (p.command >= 2)
+      for (const a of attackableUnits(b, u.id)) {
+        let e = enemies.find((v) => v.id === a.unitId);
+        options.push({
+          score:
+            30 +
+            stats.attack +
+            6 -
+            e.strength +
+            (u.movedSteps >= 2 && u.type === "heavy" ? 4 : 0),
+          action: { type: "attack", unitId: u.id, targetUnitId: e.id },
+        });
+      }
+    if (p.command > 0 && !u.acted)
+      for (const cell of reachableHexes(b, u.id)) {
+        const d = Math.min(...enemies.map((e) => hexDistance(e, cell))),
+          gain = Math.min(...enemies.map((e) => hexDistance(e, u))) - d;
+        if (gain <= 0) continue;
+        options.push({
+          score: gain + (d <= stats.range ? 10 : 0) + stats.attack - d,
+          action: { type: "move", unitId: u.id, q: cell.q, r: cell.r },
+        });
+      }
+  }
+  return (
+    options.sort((a, b) => b.score - a.score)[0]?.action ?? { type: "end-turn" }
+  );
+}
+const fail = (s) =>
+  s.morale <= 0 ||
+  s.day >= (s.difficulty === "veteran" ? 14 : 19) ||
+  (!s.roster.length && s.gold < 17);
+async function apply(s, a, map, field) {
+  const action = a.type;
+  if (action === "new") return begin(a.difficulty);
+  if (action === "retry") {
+    check(s.phase === "lost", "No defeat to retry");
+    const retry = begin(s.difficulty, s.chapter);
+    Object.assign(retry, {
+      perks: s.perks,
+      record: s.record.filter((r) => r.chapter < s.chapter),
+      fame: s.startFame ?? 0,
+      startFame: s.startFame ?? 0,
+      model: s.model,
+    });
+    return retry;
+  }
+  if (s.phase === "battle") {
+    const cmd = action === "delegate" ? advise(s.session.battle) : a;
+    const res = await actCampaign(s.session, cmd);
+    check(res.accepted, res.reason);
+    s.session = res.session;
+    if (s.session.battle.battle.outcome) closeBattle(s, map);
+    return s;
+  }
+  if (action === "ack" && s.phase === "report") {
+    s.phase = s.held.includes(10)
+      ? s.chapter === theaters.length - 1
+        ? "victory"
+        : "chapter"
+      : fail(s)
+        ? "lost"
+        : "map";
+    s.target = map.sites.find((x) => route(s, x.i) === "Open")?.i ?? 0;
+    return s;
+  }
+  if (s.phase === "chapter" && action === "advance") {
+    check(integer(a.perk, 0, 2), "Choose a legacy");
+    s.perks[a.perk]++;
+    s.chapter++;
+    s.startFame = s.fame;
+    s.held = [0];
+    s.day = 1;
+    s.supply = Math.min(12, 6 + s.perks[1]);
+    s.morale = Math.min(100, s.morale + 24);
+    s.gold = Math.min(160, s.gold + 48);
+    s.target = 1;
+    s.phase = "map";
+    while (s.roster.length < 4) levy(s, opening[s.roster.length]);
+    for (const u of s.roster) u.hp = 6;
+    return s;
+  }
+  check(s.phase === "map", "Order unavailable");
+  switch (action) {
+    case "inspect":
+      check(integer(a.i, 0, 10), "Unknown site");
+      s.target = a.i;
+      break;
+    case "formation":
+      check(integer(a.i, 0, 2), "Unknown formation");
+      s.stance = a.i;
+      break;
+    case "recruit":
+      check(
+        ranks.includes(a.rank) &&
+          s.roster.length < 8 &&
+          s.gold >= prices[a.rank],
+        "Recruitment unavailable",
+      );
+      s.gold -= prices[a.rank];
+      levy(s, a.rank);
+      break;
+    case "rest":
+      s.day++;
+      s.supply = Math.min(20, s.supply + 3);
+      s.gold += 5 + s.held.length;
+      s.morale = Math.min(100, s.morale + 5);
+      for (const u of s.roster) u.hp = Math.min(6, u.hp + 2);
+      if (fail(s)) s.phase = "lost";
+      break;
+    case "march": {
+      check(
+        route(s, s.target) === "Open",
+        "Win an adjacent province and meet the seal requirement",
+      );
+      check(
+        s.supply >= 1 && s.roster.length,
+        "Rest or recruit before marching",
+      );
+      const { battle } = await field.run({
+        orders: {
+          chapter: s.chapter,
+          target: s.target,
+          stance: s.stance,
+          roster: s.roster,
+          difficulty: s.difficulty,
+        },
+      });
+      s.session = startCampaignBattle(battle, {
+        seed: [s.chapter, s.target, s.day, s.stance].join("/"),
+        model: s.model,
+      });
+      const t = s.session.battle,
+        p = t.players.attacker;
+      p.supply += s.stance === 0 ? 1 : s.stance === 2 ? -1 : 0;
+      p.momentum = Math.min(
+        4,
+        (s.stance === 1 ? 1 : 0) + Math.floor(s.perks[2] / 2),
+      );
+      p.command = Math.min(
+        6,
+        4 +
+          Number(s.held.some((i) => i && map.sites[i].kind === 4)) +
+          Number(s.perks[2] > 0),
+      );
+      for (const u of t.battle.units)
+        if (u.side === "attacker") {
+          u.strength = s.roster.find((x) => x.id === u.id).hp;
+          u.morale = Math.min(
+            100,
+            Math.max(20, s.morale + [0, -8, 12][s.stance]),
+          );
+        }
+      s.phase = "battle";
+      s.day++;
+      s.supply--;
+      break;
+    }
+    default:
+      throw Error("Unknown order");
+  }
+  return s;
+}
+export const operation = (id, inputs, outputs, execute) => ({
+  id,
+  version: "1",
+  pure: true,
+  inputs,
+  outputs,
+  execute,
+});
+export const kit = (domain, createApi) =>
+  defineDomainServiceKit({
+    id: "rome-" + domain,
+    domain,
+    version: "1.0.0",
+    stability: "candidate",
+    createApi,
+  });
+export async function openGame({ theater, field, state, operations = [] }) {
+  const engine = createEngine({
+    sequence: {
+      operations: [
+        operation(
+          "rome.provinces",
+          { chapter: "number" },
+          { map: "object" },
+          ({ chapter }) => ({ map: mapFor(chapter) }),
+        ),
+        operation(
+          "rome.deploy",
+          { orders: "object" },
+          { battle: "object" },
+          ({ orders }) => ({ battle: encounter(orders) }),
+        ),
+        ...operations,
+      ],
+    },
+  });
+  const maps = engine.n.sequence.prepare(theater),
+    fields = engine.n.sequence.prepare(field);
+  let current = validate(clone(state ?? begin())),
+    world = (await maps.run({ chapter: current.chapter })).map,
+    busy = false;
+  engine.installKit(
+    kit("campaign", () => ({
+      getState: () => clone(current),
+      getMap: () => clone(world),
+      async command(a) {
+        check(!busy, "Wait for the current order");
+        busy = true;
+        try {
+          const next = validate(
+            await apply(clone(current), clone(a), world, fields),
+          );
+          const nextWorld =
+            next.chapter === current.chapter
+              ? world
+              : (await maps.run({ chapter: next.chapter })).map;
+          engine.tick(1 / 60);
+          current = next;
+          world = nextWorld;
+          return clone(current);
+        } finally {
+          busy = false;
+        }
+      },
+    })),
+  );
+  return engine;
+}

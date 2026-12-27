@@ -1,0 +1,5 @@
+{
+  "id":"rome.theater","version":"1","inputs":{"chapter":"number"},
+  "steps":[{"id":"roads","use":"rome.provinces","version":"1","bind":{"chapter":"input.chapter"}}],
+  "outputs":{"map":"object"},"publish":{"map":"roads.map"}
+}

@@ -1,0 +1,5 @@
+{
+  "id":"rome.field","version":"1","inputs":{"orders":"object"},
+  "steps":[{"id":"deploy","use":"rome.deploy","version":"1","bind":{"orders":"input.orders"}}],
+  "outputs":{"battle":"object"},"publish":{"battle":"deploy.battle"}
+}
