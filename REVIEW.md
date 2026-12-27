@@ -1,4 +1,49 @@
-# Campaign review and acceptance
+# The Cavalry of Rome • Commander revision
+
+The playable build is [d646853e](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/d646853efca1f3a3c07c3afdff2c077e460d362f). The [plan](plan.md), [production spine](.agent/cavalry-of-rome-spine-v0.0.1.jsonl), [domain inventory](DOMAINS.md) and [test instructions](tools/README.md) describe the implementation and how to reproduce these results. The prior audit used e8e98ed. Historical reports below refer to earlier builds.
+
+**Browser captures** from local Chromium using software graphics during integration and review. The small Gallia view includes the corrected labels. The Latium view shows the two river crossings at Portus. The victory capture follows a legal final battle.
+
+[Opening lookout](review/commander/lookout.jpg) · [Gallia on a phone viewport](review/commander/gallia.png) · [Latium battlefield](review/commander/latium.jpg) · [Triumph and credits entry](review/commander/triumph.jpg)
+
+## Campaign and game loop
+
+Start in Italia. Command a formation, take a legal two-hex path and strike. The preview, event, counter and resulting strength use the shared combat rules. A wooded step no longer awards a cavalry charge. Capture Tibur to change its standard and reopen the saved map. Rest, recruit, spend doctrine cards, choose a chapter legacy, recover after a failed chapter and bring surviving formations to Rome.
+
+All three traversals submitted legal commands to the campaign service. The count for a completed campaign excludes discarded chapter ledgers. The action total includes retries. The full route earned every theater order. These orders use distinct objectives, commander tactics and consequences in the existing hex system. For example, the first grain escort checks that no formation was lost in the relevant capture. It does not add a separately controlled cart.
+
+| Route | Commands | Battles won | Rounds | Retries | Capitals | Optional orders |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Frontier | 3,199 | 72 | 455 | 0 | 12 | 6 |
+| Conquest | 5,090 | 120 | 731 | 0 | 12 | 12 |
+| Veteran | 4,148 | 72 | 536 | 1 | 12 | 6 |
+
+From 33 legal checkpoints the browser tests exercise the map and first engagement in all twelve theaters, a two-hex charge and attack, the winning order at Tibur, captured territory after reload, the final order at Rome, chronicle, credits and return to title. The long campaigns ran through the engine in Node. Chromium used representative saves so a rendering failure can be reproduced without replaying hours of campaign progress.
+
+## Five correction passes
+
+| Review | Evidence and plan | Change and recheck |
+| --- | --- | --- |
+| 1. Cost | The first updated battle submitted 128 draws. Combine tile and command geometry and retain unchanged poses. | Reused three instanced overlay buffers, retained troops between selections and reduced cylinder detail at distance. A lower-detail Tibur replay submitted 33 draws before charge. These are different settings. |
+| 2. Art | The shader used larger maps but an old surface descriptor still reported 128. Several crops also shared one hinge. | Unified the seven thresholds and 1,024 / 2,048 resolutions. Soil uses world coordinates. Fine detail fades by footprint. Every crop now has a distinct pivot. The 83-model assembly test verifies finite pose changes and shared hull matrices. |
+| 3. Controls | Two labels overlapped in Gallia at 390 CSS pixels. The old ocean ended within portrait view. | Extended the ocean, relief and sky. Fit measured pennants around the controls. Rechecked Gallia in WebGPU and measured all 12 sets of labels at widths 320, 390, 812, 1,366 and 1,920. No overlap in those 60 layouts. Two still captures following a pan matched byte for byte. |
+| 4. Feedback | A WebGPU software frame took long enough to miss the entire impact. | Retain a representative delayed pose and show a late burst once. On replay the charge reached 40 live particles. The WebGL2 run reached 78. Verify bounded concurrent emitters and one sound per event in presentation.test.mjs. |
+| 5. Ending | The twelfth earned banner was partially clipped on a compact victory sheet. | Fit all twelve pennants, widen the ridge under the column and move the gate behind the rider. Replayed the last battle in WebGPU at 826 × 589. Confirmed the twelve banners fit, credits opened and the title offered Continue. |
+
+## Repeated checks
+
+Three regression runs each matched 2,505 kit blobs, checked the 28-domain inventory, parsed the five typed documents, rebuilt both vendor modules byte for byte, passed all **128 tests** and completed each route above with identical summaries. The three browser paths were tested separately during integration. The existing Pages job runs the Node suite on deploy.
+
+* WebGPU and WebGL2 rendered the opening, map and combat. Both exercised a charge, reload, closing battle and credits. The 12-theater map and battle sweep ran on WebGL2. The simplified board completed a withdrawal, journal and restart with storage unavailable.
+* The object registry produced 32 settlement variants, 24 formations, six standards and 21 landscape models. Three or four silhouettes per family share instance geometry, material responses, hinge motion and depth-tested ink. A fixed view can be stable while motion still needs independent inspection.
+* Chromium decoded all eight original music loops and twelve effects and ambience files. The mixer uses spatial one-shots and separate buses. The score movements last about 16–18 seconds. They loop with fades.
+* The public NexusEngine 0.0.7 branch is pinned at ca2a2584. Upstream still labels the package 0.0.5. The graphics provider uses Three.js. Source kits remain outside the shipped site. The [existing deployment job](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52180840266) publishes the static folder.
+
+**Open qualification.** Software rendering was slow, with intervals above 300 ms during some concurrent charge tests. This does not establish 60 fps at desktop 1080p, 30 fps on a physical phone, 4K stability or flicker-free motion on every GPU. Check real devices, long-session memory, high-speed camera paths, independent human play and audio mastering before claiming AAA release quality. The standalone multiplayer server remains a separate deployment.
+
+---
+
+## Earlier release record
 
 This is a playable browser release candidate. The actual entry switched at a47ed7f after 102 tests passed. Chromium reached the 3D map, battlefield, retreat and return on the software WebGL2 backend. At 1400×850 the initial map submitted 36 draws and 384,607 triangles. Combat submitted 105 draws and 273,213 triangles. The phone check used a 390×844 CSS viewport.
 
