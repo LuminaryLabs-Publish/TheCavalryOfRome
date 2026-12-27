@@ -1,8 +1,7 @@
-import {
-  createObjectRegistryKit,
-  instanceGeometry,
-} from "../vendor/runtime.mjs";
-import { tile, reliefGrid } from "./surfaces.mjs";
+import { inkStudio, pigment } from "./ink.mjs";
+import { createObjectRegistryKit } from "../vendor/runtime.mjs";
+import { populate } from "./battalions.mjs";
+import { reliefGrid } from "./surfaces.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { height } from "./atelier.mjs";
 import { point, hexes, key, route } from "./war.mjs";
@@ -63,44 +62,7 @@ function addMesh(parent, geo, material) {
   parent.add(mesh);
   return mesh;
 }
-const standard = (opts) =>
-  new T.MeshStandardMaterial({ roughness: 0.88, ...opts });
-// Keep the four active surface pairs across scene changes. Dispose only the
-// materials when changing chapters. Wrapped, mipmapped textures are shared.
-function surfaceProvider() {
-  const tiles = new Map(),
-    textures = new Map();
-  function channel(d, name) {
-    const ref = d.textures[name];
-    const id = d.id + "/" + ref.assetId;
-    if (!textures.has(id)) {
-      const family = ref.assetId.slice(0, -2),
-        n = d.textureResolution.width;
-      if (!tiles.has(family)) tiles.set(family, tile(family, n));
-      const t = new T.DataTexture(tiles.get(family)[name], n, n);
-      t.wrapS = t.wrapT = T.RepeatWrapping;
-      t.generateMipmaps = true;
-      t.magFilter = T.LinearFilter;
-      t.minFilter = T.LinearMipmapLinearFilter;
-      t.repeat.set(...d.uv.scale);
-      t.needsUpdate = true;
-      textures.set(id, t);
-    }
-    return textures.get(id);
-  }
-  return (d, options = {}) => {
-    const m = standard({
-      roughness: d.roughness,
-      metalness: d.metalness,
-      depthWrite: d.depthWrite,
-      ...options,
-      normalMap: channel(d, "normal"),
-      roughnessMap: channel(d, "roughness"),
-    });
-    m.normalScale.set(...d.normalScale);
-    return m;
-  };
-}
+const standard = pigment;
 function ocean(group, material) {
   const geo = new T.PlaneGeometry(44, 34, 110, 98);
   geo.rotateX(-Math.PI / 2);
@@ -147,61 +109,9 @@ function clear(group) {
   group.clear();
   for (let o of objects) o.dispose();
 }
-function populate(group, models, placements, surface, rig) {
-  const geometries = {
-    box: () => new T.BoxGeometry(),
-    pole: () => new T.CylinderGeometry(0.5, 0.5, 1, 7),
-    ball: () => new T.SphereGeometry(0.5, 8, 5),
-    stone: () => new T.IcosahedronGeometry(0.5, 0),
-    spire: () => new T.ConeGeometry(0.5, 1, 7),
-  };
-  const batches = new Map(),
-    base = new T.Object3D(),
-    part = new T.Object3D();
-  for (let a of placements) {
-    base.position.set(a.x, a.y, a.z);
-    base.rotation.y = a.yaw ?? 0;
-    base.scale.setScalar(a.scale);
-    base.updateMatrix();
-    for (const p of models[a.model].parts) {
-      const kind = p.geometry.descriptorId;
-      const material = p.material.descriptorId,
-        key = kind + "/" + material;
-      if (!batches.has(key))
-        batches.set(key, { kind, material, transforms: [], items: [] });
-      const batch = batches.get(key);
-      part.position.fromArray(p.transform.position);
-      part.quaternion.fromArray(p.transform.rotation);
-      part.scale.fromArray(p.transform.scale);
-      part.updateMatrix();
-      const mat = new T.Matrix4().multiplyMatrices(base.matrix, part.matrix);
-      batch.transforms.push(...mat.elements);
-      batch.items.push([mat, C(p.material.metadata.tint), a.delta]);
-    }
-  }
-  for (const { kind, material, items, transforms } of batches.values()) {
-    const instances = instanceGeometry(kind, transforms);
-    const mesh = new T.InstancedMesh(
-      geometries[kind](),
-      surface(rig.materials[material]),
-      instances.count,
-    );
-    mesh.instanceMatrix.array.set(instances.transforms);
-    items.forEach(([, color], i) => mesh.setColorAt(i, color));
-    mesh.receiveShadow = true;
-    mesh.castShadow = true;
-    group.add(mesh);
-    const motion = [];
-    items.forEach(([mat, , delta], index) => {
-      if (delta) motion.push({ index, mat, delta });
-    });
-    if (motion.length) {
-      mesh.userData.motion = motion;
-      mesh.frustumCulled = false;
-    }
-  }
-}
 export async function createVista(engine, docs, holder, select, settings) {
+  const pen = T.uniform(0.88);
+  let armies, city;
   let canvas = document.createElement("canvas");
   const scene = new T.Scene(),
     view = new T.OrthographicCamera(-10, 10, 7, -7, 0.1, 95);
@@ -223,7 +133,7 @@ export async function createVista(engine, docs, holder, select, settings) {
     fx = new T.Group();
   scene.add(ground, actors, weather, fx);
   engine.installKit(createObjectRegistryKit());
-  const surface = surfaceProvider(),
+  const surface = inkStudio(),
     rim = new T.DirectionalLight();
   let rig, modelClimate;
   const sun = new T.DirectionalLight();
@@ -463,7 +373,11 @@ export async function createVista(engine, docs, holder, select, settings) {
         m.position.set(x, 0.031, z);
       }
     }
-    populate(ground, models, res.placements, surface, rig);
+    city = populate(ground, models, res.placements, surface, rig, {
+      region: map.id,
+      pen,
+      quality: 2,
+    });
     weatherLayer();
   }
   function ring(x, y, z, r, color, opacity = 0.93) {
@@ -574,7 +488,19 @@ export async function createVista(engine, docs, holder, select, settings) {
         }
         for (let j of u.type === "heavy" ? [0] : [-1, 1])
           things.push({
-            delta,
+            actions: delta
+              ? [
+                  {
+                    at: motionStart,
+                    ms: 540,
+                    path: [
+                      [x + delta[0], z + delta[1]],
+                      [x, z],
+                    ],
+                  },
+                ]
+              : [],
+            key: u.id + j,
             model: u.side + u.type,
             x: x + j * 0.241,
             y: 0.19,
@@ -608,7 +534,11 @@ export async function createVista(engine, docs, holder, select, settings) {
           burst(...point(old));
       lastBattle = battle;
     }
-    populate(actors, models, things, surface, rig);
+    armies = populate(actors, models, things, surface, rig, {
+      region: map.id,
+      pen,
+      hero: true,
+    });
     sun.shadow.needsUpdate = true;
     redraw();
   }
@@ -681,13 +611,15 @@ export async function createVista(engine, docs, holder, select, settings) {
       wind.position.x = Math.sin(now * 0.00061);
       if (water) {
         water.position.y = Math.sin(now * 0.0017) * 0.022;
-        water.material.normalMap.offset.set(
-          (now * 0.000015) % 1,
-          (now * 0.000009) % 1,
-        );
-        water.material.roughnessMap.offset.copy(
-          water.material.normalMap.offset,
-        );
+        if (water.material.normalMap)
+          water.material.normalMap.offset.set(
+            (now * 0.000015) % 1,
+            (now * 0.000009) % 1,
+          );
+        if (water.material.roughnessMap)
+          water.material.roughnessMap.offset.copy(
+            water.material.normalMap.offset,
+          );
       }
     }
     if (fxCloud) {
@@ -702,6 +634,10 @@ export async function createVista(engine, docs, holder, select, settings) {
         attr.needsUpdate = true;
         fxCloud.frustumCulled = false;
       }
+    }
+    if (settings.motion) {
+      armies?.update(now);
+      city?.update(now);
     }
     renderer.render(scene, view);
     metrics = {
@@ -764,6 +700,7 @@ export async function createVista(engine, docs, holder, select, settings) {
   resize();
   raf = requestAnimationFrame(animate);
   return {
+    title() {},
     show,
     resize,
     focus,

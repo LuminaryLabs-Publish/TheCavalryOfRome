@@ -30,13 +30,22 @@
       }
     },
     {
+      "id": "flags",
+      "use": "rome.insignia",
+      "version": "1",
+      "bind": {
+        "climate": "input.climate"
+      }
+    },
+    {
       "id": "catalog",
       "use": "rome.catalog",
       "version": "1",
       "bind": {
         "towns": "towns.models",
         "armies": "armies.models",
-        "wilds": "wilds.models"
+        "wilds": "wilds.models",
+        "flags": "flags.models"
       }
     }
   ],

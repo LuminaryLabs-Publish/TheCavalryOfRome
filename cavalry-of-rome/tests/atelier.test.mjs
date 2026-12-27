@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createObjectRegistryKit, createEngine } from "../vendor/runtime.mjs";
-import { artOps, height } from "../imperium/atelier.mjs";
+import {
+  artOps,
+  height,
+  catalog,
+  variantCount,
+  variantId,
+} from "../imperium/atelier.mjs";
 import { tile, reliefGrid } from "../imperium/surfaces.mjs";
 import { mapFor } from "../imperium/war.mjs";
 const e = createEngine({ sequence: { operations: artOps } });
@@ -21,14 +27,14 @@ test("all theater recipes resolve, grounded cities and nonempty geometry", async
       { objects } = await atelier.run({ climate: map });
     e.n.object.loadSnapshot({ objects });
     const models = e.n.object.getSnapshot().objects;
-    assert.equal(Object.keys(models).length, 23);
+    assert.equal(Object.keys(models).length, 83);
     for (const model of Object.values(models)) {
       assert.ok(e.n.object.validate(model).valid);
       assert.ok(model.bounds.size.every((n) => Number.isFinite(n) && n > 0));
       assert.equal(model.lifecycle.status, "prepared");
       for (const p of model.parts) {
         assert.ok(
-          ["pole", "stone", "box", "spire", "ball"].includes(
+          ["pole", "stone", "box", "spire", "ball", "gable", "taper"].includes(
             p.geometry.descriptorId,
           ),
         );
@@ -111,4 +117,97 @@ test("normal maps have unit normals and distinct roughness fields", () => {
   }
   assert.notDeepEqual(fields[0].roughness, fields[2].roughness);
   assert.notDeepEqual(fields[0].normal, fields[1].normal);
+});
+test("Tibur production library • every family has distinct structures, anchors and LOD-safe major parts", async () => {
+  const { objects } = await load("atelier").run({ climate: mapFor(0) });
+  const ids = new Set(),
+    forms = new Set();
+  for (const [base, labels] of Object.entries(catalog)) {
+    assert.ok([3, 4].includes(variantCount(base)), base);
+    for (let i = 0; i < labels.length; i++) {
+      const id = variantId(base, i),
+        model = objects[id];
+      assert.ok(model, id);
+      ids.add(id);
+      const structural = model.parts.filter((p) => p.metadata.detail === 0);
+      assert.ok(structural.length > 0, id);
+      const key = structural
+        .map((p) => JSON.stringify([p.kind, p.transform]))
+        .sort()
+        .join("|");
+      assert.ok(!forms.has(key), labels[i]);
+      forms.add(key);
+      assert.ok(model.bounds.min[1] <= 0.02 && model.bounds.max[1] > 0.06, id);
+      assert.deepEqual(model.groundAnchor, [0, 0, 0]);
+      for (const p of model.parts) {
+        assert.ok(
+          p.transform.scale.every((n) => n > 0 && Number.isFinite(n)),
+          id,
+        );
+        assert.ok(
+          p.metadata.pivot.length === 3 &&
+            p.metadata.pivot.every(Number.isFinite),
+          id,
+        );
+        assert.ok([0, 1, 2].includes(p.metadata.detail));
+        assert.ok(
+          [
+            "metal",
+            "paint",
+            "cloth",
+            "leather",
+            "stone",
+            "wood",
+            "foliage",
+            "skin",
+          ].includes(p.metadata.finish),
+        );
+      }
+    }
+  }
+  assert.equal(ids.size, 83);
+  assert.deepEqual(ids, new Set(Object.keys(objects)));
+});
+test("mounted and standing rigs, articulated equipment and standards retain their pivots at range", async () => {
+  const { objects } = await load("atelier").run({ climate: mapFor(3) });
+  for (const [id, m] of Object.entries(objects)) {
+    const parts = m.parts.filter((p) => p.metadata.detail === 0);
+    const hinges = new Map();
+    for (const {
+      metadata: { rig, pivot },
+    } of parts) {
+      if (!rig) continue;
+      if (hinges.has(rig))
+        assert.deepEqual(pivot, hinges.get(rig), id + " " + rig);
+      hinges.set(rig, pivot);
+    }
+    const require = (...names) =>
+      names.forEach((name) =>
+        assert.ok(hinges.has(name), id + " needs " + name),
+      );
+    const feet = (...names) =>
+      names.forEach((name) => {
+        const contacts = parts.filter(
+          (p) =>
+            p.metadata.rig === name &&
+            Math.abs(p.transform.position[1] - 0.5 * p.transform.scale[1]) <
+              1e-8,
+        );
+        assert.equal(contacts.length, 1, id + " " + name + " ground");
+      });
+    if (id.includes("heavy")) {
+      require("neck", "horse", "tail", "rider", "shield", "weapon", "cape");
+      feet("legFL", "legFR", "legBL", "legBR");
+      assert.equal(
+        m.parts.filter((p) => p.metadata.rig.startsWith("leg")).length,
+        20,
+        id,
+      );
+    } else if (id.includes("light") || id.includes("medium")) {
+      require("infantry", "weapon", "cape");
+      feet("footL", "footR");
+    } else if (/^(rome|enemy)/.test(id)) require("pole", "flag");
+    else if (id.startsWith("ship")) require("hull", "sail");
+    else if (/^(pine|oak|cypress)/.test(id)) require("leaves");
+  }
 });

@@ -55,6 +55,12 @@ export function library({ towns, armies, wilds }) {
         return {
           id: id + "-" + i,
           kind: p.shape,
+          metadata: {
+            rig: p.rig || "",
+            pivot: p.pivot || [p.x, p.y, p.z],
+            detail: p.detail || 0,
+            finish: p.finish || (metal ? "metal" : "paint"),
+          },
           transform,
           geometry: p.shape,
           material: { id: metal ? "metal" : "paint", metadata: { tint: p.c } },
