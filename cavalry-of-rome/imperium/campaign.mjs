@@ -1,3 +1,9 @@
+import {
+  chooseCouncil,
+  deployCouncil,
+  rewardCouncil,
+  validCouncils,
+} from "./council.mjs";
 import { commander, savedGrain } from "./orders.mjs";
 import { mission, guardedRoad, theaterOrder } from "./war.mjs";
 import { createEngine, defineDomainServiceKit } from "../vendor/runtime.mjs";
@@ -74,6 +80,11 @@ function validReport(r) {
     ["cover", "escort", "orderEarned"].every(
       (k) => r[k] === undefined || typeof r[k] === "boolean",
     ) &&
+    (r.councilEffect === undefined ||
+      (typeof r.councilEffect === "string" &&
+        /^(?:Stores full|At full strength|\+\d{1,2} (?:supply|strength|denarii))$/.test(
+          r.councilEffect,
+        ))) &&
     typeof r.win === "boolean"
   );
 }
@@ -107,6 +118,7 @@ export function validate(s) {
   );
   check(
     ["normal", "veteran"].includes(s.difficulty) &&
+      validCouncils(s) &&
       Array.isArray(s.record) &&
       s.perks.length === 3 &&
       s.perks.every((n) => integer(n, 0, 12)),
@@ -376,6 +388,7 @@ function closeBattle(s, map, events) {
         if (u.type === "heavy") u.hp = Math.min(capacity(u), u.hp + 1);
     if (s.chapter === 9) s.supply = Math.min(20, s.supply + 1);
   }
+  if (win) rewardCouncil(s, b, capacity);
   s.report.orderEarned = orderEarned;
   s.report.gold = s.gold - old;
   // Keep the final exchange for immediate presentation only, never duplicate
@@ -456,6 +469,10 @@ async function apply(s, a, map, field) {
       startFame: s.startFame ?? 0,
       model: s.model,
     });
+    if (s.councils) {
+      retry.councils = s.councils;
+      delete retry.councils[s.chapter];
+    }
     retry.gold += Math.floor(s.chapter / 4) * 34;
     retry.supply = Math.min(
       15,
@@ -515,6 +532,9 @@ async function apply(s, a, map, field) {
   }
   check(s.phase === "map", "Order unavailable");
   switch (action) {
+    case "council":
+      chooseCouncil(s, a.i);
+      break;
     case "inspect":
       check(integer(a.i, 0, 10), "Unknown site");
       s.target = a.i;
@@ -596,6 +616,7 @@ async function apply(s, a, map, field) {
             Math.max(20, s.morale + [0, -8, 12][s.stance]),
           );
         }
+      deployCouncil(s, t);
       s.phase = "battle";
       s.day++;
       s.supply--;

@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { openGame } from "../cavalry-of-rome/imperium/campaign.mjs";
+import { council } from "../cavalry-of-rome/imperium/council.mjs";
 import { route } from "../cavalry-of-rome/imperium/war.mjs";
 const read = (name) =>
   JSON.parse(
@@ -14,6 +15,12 @@ const read = (name) =>
   );
 const mode = process.argv[2] ?? "frontier";
 assert.ok(["frontier", "veteran", "conquest"].includes(mode));
+// The optional flag selects the same position in each theater’s pair.
+// Leave it out to replay the original route without issuing standing orders.
+const flag = process.argv[3];
+if (flag !== undefined)
+  assert.match(flag, /^--council=[01]$/, "Choose --council=0 or --council=1");
+const choice = flag === undefined ? null : Number(flag.at(-1));
 const engine = await openGame({
   theater: read("theater"),
   field: read("field"),
@@ -29,6 +36,10 @@ async function command(type, params = {}) {
 if (mode === "veteran") await command("new", { difficulty: mode });
 while (state.phase !== "victory" && actions < 20000) {
   if (state.phase === "map") {
+    if (choice !== null && state.councils?.[state.chapter] === undefined) {
+      assert.ok(council(state).available);
+      await command("council", { i: choice });
+    }
     while (state.roster.length < 8 && state.gold >= 34)
       await command("recruit", { rank: "heavy" });
     if (!state.roster.length && state.gold >= 17)
@@ -71,6 +82,10 @@ const battles = state.record,
   won = battles.filter((r) => r.win);
 assert.equal(won.filter((x) => x.target === 10).length, 12);
 if (mode === "conquest") assert.equal(won.length, 120);
+if (choice !== null) {
+  for (let chapter = 0; chapter < 12; chapter++)
+    assert.equal(council(state, chapter).index, choice);
+} else assert.equal(state.councils, undefined);
 console.log(
   JSON.stringify({
     mode,
@@ -82,5 +97,12 @@ console.log(
     capitals: 12,
     orders: won.filter((r) => r.orderEarned).map((r) => r.chapter + 1),
     renown: state.fame,
+    ...(choice === null
+      ? {}
+      : {
+          council: choice,
+          councils: Object.keys(state.councils).length,
+          councilReports: battles.filter((r) => r.councilEffect).length,
+        }),
   }),
 );

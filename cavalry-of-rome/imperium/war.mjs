@@ -1,3 +1,4 @@
+import { blocksReserves } from "./council.mjs";
 import { theaterOrder } from "./orders.mjs";
 export { theaterOrder };
 // Each theater starts with a supply base. Sites 1–9 are optional beyond the
@@ -433,7 +434,11 @@ export function encounter({
 // Every third day the rival commander shifts a reserve onto an open road.
 // The preview and the actual deployment share this choice.
 export function guardedRoad(s) {
-  if (s.day % 3 !== 0 || (s.chapter === 5 && theaterOrder(s).complete))
+  if (
+    s.day % 3 !== 0 ||
+    blocksReserves(s) ||
+    (s.chapter === 5 && theaterOrder(s).complete)
+  )
     return -1;
   const roads = mapFor(s.chapter).sites.filter(
     (p) => p.foes < 7 && route(s, p.i) === "Open",
