@@ -59,3 +59,17 @@ Retain the commander silhouette, palette, eight painted bands and stable ink. Be
 | 5 | Delivery and fallback | Rebuild the close-up archive from the native source, test zoom and incomplete downloads, revisit the twelve maps and fields and recheck the deployed tree. |
 
 Repeat the automated suite and three campaign routes three times. Compare final outputs to detect changes to combat results. [Source and modeling procedure](art/README.md)
+
+## The campaign before release
+
+The Nimble Fox package is on hold. Starting point is 408073b3. Keep the Roman standards, small painted figures, eight tones, campaign save and branch history. The game should let a player recognize the place they marched to, choose a strategy and follow its consequence on the field.
+
+| Pass | Observation and change | Acceptance |
+| --- | --- | --- |
+| 1 | The battle masks its terrain. Connect the site, road and defenses to the same Nexus scenery output used by Tibur. | Ground the road, show the destination, preserve all legal cells and sight blockers. |
+| 2 | Repeated fields lack local character. Extend the treatment to every site and its climate. Detail the march routes, riverbanks, fords and coast. | Compare close, overview, wet and dry scenes. Inspect 120 battle layouts. |
+| 3 | Action symbols obscure the units. Add worn standards, clear previews, cavalry articulation and weapon follow-through. | Trace legal paths, attack, return to rest and disable motion. |
+| 4 | The briefing rarely changes the next action. Connect optional orders to tactics and the chronicle. | Exercise both alternatives in all chapters, reload and replay the unchanged default campaign. |
+| 5 | Look for integration failures in the served game. Correct them before delivery. | Test input and saves, fallback, both renderers, multiple viewports, campaign paths and published source. Repeat the full automated suite and all three campaign routes three times. |
+
+Release to the existing main branch only. Preserve workflow files, multiplayer, art archives and legacy entry. Roll back as a forward fix using the complete baseline runtime and its compatible save reader.
