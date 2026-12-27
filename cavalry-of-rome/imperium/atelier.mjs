@@ -121,7 +121,7 @@ function relief({ request: { map, battle } }) {
     seed: map.id,
     battle: !!battle,
     palette: climates[biome],
-    segments: battle ? 72 : 160,
+    segments: battle ? 112 : 200,
     sites: map.sites.map((p) => [p.x, p.z, p.i % 10 ? 1.23 : 1.5]),
     roads: map.edges.map(([i, j]) => {
       const a = map.sites[i],

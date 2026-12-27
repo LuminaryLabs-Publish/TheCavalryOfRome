@@ -1,3 +1,4 @@
+import { sculptedGroup } from "./sculpt.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { instanceGeometry } from "../vendor/runtime.mjs";
 import { inkHull, response } from "./ink.mjs";
@@ -112,7 +113,7 @@ function pose(j, time, s) {
   e[12] = px - (e[0] * px + e[4] * py + e[8] * pz);
   e[13] = py - (e[1] * px + e[5] * py + e[9] * pz);
   e[14] = pz - (e[2] * px + e[6] * py + e[10] * pz);
-  local.premultiply(s.root.matrix);
+  if (!s.sculpted) local.premultiply(s.root.matrix);
 }
 const smooth = (x) => x * x * (3 - 2 * x);
 function animateFormation(s, now) {
@@ -189,14 +190,19 @@ function animateFormation(s, now) {
   root.updateMatrix();
   for (const j of s.joints.values()) pose(j, time, s);
 }
-export function populate(
-  group,
-  models,
-  placements,
-  surface,
-  rig,
-  { region, pen, hero = false, quality = 1 },
-) {
+export function populate(group, models, placements, surface, rig, options) {
+  if (options.book)
+    return sculptedGroup(
+      group,
+      models,
+      placements,
+      surface,
+      rig,
+      options,
+      identity,
+      animateFormation,
+    );
+  const { region, pen, hero = false, quality = 1 } = options;
   const batches = new Map(),
     part = new T.Object3D(),
     animated = [],

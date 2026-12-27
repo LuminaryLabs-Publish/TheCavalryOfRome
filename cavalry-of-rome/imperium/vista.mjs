@@ -1,3 +1,4 @@
+import { loadSculptures } from "./sculpt.mjs";
 import { rollingMist } from "./mist.mjs";
 import { arrange } from "./anchors.mjs";
 import { effects, cues } from "./spectacle.mjs";
@@ -14,7 +15,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 const C = (color) => new T.Color(color);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function reliefGeometry(g) {
-  const { positions, indices, uv } = reliefGrid(g, height, g.battle ? 72 : 160);
+  const { positions, indices, uv } = reliefGrid(g, height, g.segments);
   const geo = new T.BufferGeometry();
   geo.setIndex(indices);
   geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
@@ -48,7 +49,7 @@ function reliefGeometry(g) {
       );
     if (!g.battle && y < 0.115) c = C("#dab77f");
     if (!g.battle && y < -0.016) c = C("#1f908b");
-    const n = g.battle ? 73 : 161;
+    const n = g.segments + 1;
     let shade = 0;
     for (const d of [-1, 1, -n, n])
       if (j + d >= 0 && j + d < v.count)
@@ -130,6 +131,7 @@ export async function createVista(
     atTitle = false,
     finale = false,
     armyTag = "",
+    currentFormation = null,
     scenery = [],
     detailTier = 1,
     filmToken = "";
@@ -155,7 +157,7 @@ export async function createVista(
     antialias: true,
     forceWebGL: !navigator.gpu,
   });
-  await renderer.init();
+  const [, book] = await Promise.all([renderer.init(), loadSculptures()]);
   holder.prepend(canvas);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
@@ -293,8 +295,10 @@ export async function createVista(
     clear(villages);
     city = populate(villages, models, scenery, surface, rig, {
       region: map.id,
+      book,
       pen,
       quality: detailTier,
+      battlefield: !!battle,
     });
     sun.shadow.needsUpdate = true;
     dirty = true;
@@ -337,7 +341,20 @@ export async function createVista(
     if (wanted !== detailTier) {
       detailTier = wanted;
       adjustTerrain();
+      if (currentFormation && !pendingPose) deploy(currentFormation);
     }
+  }
+  function deploy(things) {
+    currentFormation = things;
+    clear(formations);
+    armies = populate(formations, models, things, surface, rig, {
+      region: map.id,
+      pen,
+      book,
+      hero: true,
+      quality: detailTier,
+    });
+    sun.shadow.needsUpdate = true;
   }
   function focus(x, z, mag = zoom) {
     startTime = -9999;
@@ -545,6 +562,7 @@ export async function createVista(
         clear(formations);
         armies = populate(formations, models, remaining, surface, rig, {
           region: map.id,
+          book,
           pen,
           hero: true,
         });
@@ -563,6 +581,7 @@ export async function createVista(
       pan = [0, 0];
       lastBattle = null;
       pendingPose = 0;
+      currentFormation = null;
       armyTag = "";
       peakParticles = 0;
       await build();
@@ -699,13 +718,7 @@ export async function createVista(
       tag + JSON.stringify(things.map((a) => [a.model, a.x, a.z, a.key]));
     if (armyTag !== keyTag || clips.size) {
       armyTag = keyTag;
-      clear(formations);
-      armies = populate(formations, models, things, surface, rig, {
-        region: map.id,
-        pen,
-        hero: true,
-      });
-      sun.shadow.needsUpdate = true;
+      deploy(things);
     }
     if (filmToken !== map.id + "/" + finale) {
       filmToken = map.id + "/" + finale;
@@ -716,7 +729,7 @@ export async function createVista(
         overlook(pageant, rig, surface, finale, s.roster),
         surface,
         rig,
-        { region: map.id, pen: filmPen, hero: true },
+        { region: map.id, pen: filmPen, hero: true, quality: 2, book },
       );
     }
     redraw();
@@ -920,6 +933,9 @@ export async function createVista(
     stats: () => ({
       provider: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2",
       models: Object.keys(models ?? {}).length,
+      sculpted: book?.hero.size ?? 0,
+      playModels: book?.play.size ?? 0,
+      distantTrees: book?.far.size ?? 0,
       ...metrics,
     }),
   };

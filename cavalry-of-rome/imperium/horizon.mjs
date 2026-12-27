@@ -39,6 +39,7 @@ export function panorama(parent, g, rig, paint, placements) {
   );
   sky.renderOrder = -2;
   parent.add(sky);
+  const taper = (x) => clamp(x) ** 2 * (3 - 2 * clamp(x));
   const range = (x, z) => {
     const a = Math.atan2(z, x),
       s = g.seed,
@@ -49,13 +50,14 @@ export function panorama(parent, g, rig, paint, placements) {
       Math.sin(4 * a + 1) * 2 +
       0.66 * Math.sin(x + z);
     const fold =
-      Math.sin(0.85 * x + s) * Math.cos(z * 0.58) * 0.68 +
-      0.29 * Math.cos(1.39 * z - 0.47 * x + s);
-    const far = clamp((d - 21) / 14),
+      Math.sin(0.32 * x + s) * Math.cos(z * 0.26) * 0.71 +
+      0.34 * Math.cos(0.67 * z - 0.32 * x + s) +
+      (snow ? 0.28 : 0.06) * Math.sin(1.28 * x - 0.57 * z);
+    const far = taper((d - 21) / 14),
       crest = Math.sin(14 * a + s) + 0.66 * Math.sin(23 * a + s);
     let y =
-      (1.55 + fold + crest * 0.54) * clamp((d - 12) * 0.61) +
-      far * (5 + crest * 1.35 + fold * 2.7) -
+      (1.55 + fold + crest * 0.54) * taper((d - 12) * 0.42) +
+      far * (5 + crest * (snow ? 1.56 : 0.95) + fold * (snow ? 2.75 : 1.62)) -
       0.34;
     if (g.battle) {
       const edge = clamp(
@@ -67,7 +69,7 @@ export function panorama(parent, g, rig, paint, placements) {
   };
   const col = g.palette.map((c) => new T.Color(c));
   const ridge = new T.Mesh(
-    sculpt(plane(106, 156), (x, _, z) => {
+    sculpt(plane(106, 192), (x, _, z) => {
       const y = range(x, z),
         c = col[0]
           .clone()
@@ -154,11 +156,11 @@ export function panorama(parent, g, rig, paint, placements) {
 export function overlook(group, rig, paint, finale, roster) {
   const y = 3.56,
     z = 10.2;
-  const turf = sculpt(plane(12, 48), (x, _, z) => {
+  const turf = sculpt(plane(12, 96), (x, _, z) => {
     const d = Math.hypot(0.7 * x, z);
     const noise = Math.sin(x * 2.5 + z * 7) * Math.cos(z * 4.23 - x * 7);
     return [
-      y + Math.min(0, (finale ? 4.55 : 1.68) - d) * 1.14 + noise * 0.025,
+      y + Math.min(0, (finale ? 4.55 : 1.68) - d) * 1.14 + noise * 0.012,
       new T.Color("#997643").lerp(new T.Color("#d7b05d"), 0.55 + 0.37 * noise),
     ];
   });
@@ -192,11 +194,23 @@ export function overlook(group, rig, paint, finale, roster) {
         i % 4,
       ]);
   }
+  if (!finale)
+    result.push(
+      ["pine", -1.88, -1.54, 1.33, 0.6, 1],
+      ["oak", -2.53, -1.17, 1.17, 0.3, 0],
+      ["cypress", -1.21, -1.84, 1.07, 0.7, 1],
+      ["oak", 2.04, -1.5, 1.24, -0.4, 1],
+      ["pine", 1.44, -2.06, 1.05, 0.75, 0],
+      ["oak", -0.52, -2.27, 0.84, 0.86, 2],
+    );
   return result.map(([model, x, dz, scale, yaw, variant]) => ({
     model,
     x,
     z: z + dz,
-    y: y - 0.014,
+    y:
+      y -
+      0.014 +
+      Math.min(0, (finale ? 4.55 : 1.68) - Math.hypot(0.7 * x, dz)) * 1.14,
     scale,
     yaw,
     variant,

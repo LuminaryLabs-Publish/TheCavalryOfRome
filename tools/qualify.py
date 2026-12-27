@@ -60,6 +60,7 @@ def qualify(driver, mode, suites):
             page.wait_for_function("GameHost.stats().screen==='%s'" % screen)
             stats = page.evaluate("GameHost.stats()")
             assert stats["models"] == 83 and stats["triangles"] > 1000
+            assert (stats["sculpted"], stats["playModels"], stats["distantTrees"]) == (83, 83, 9)
             assert not errors, errors
             if os.getenv("CAPTURE"):
                 page.screenshot(path=Path(os.environ["CAPTURE"]) / (mode+"-"+name+".jpg"))

@@ -300,7 +300,7 @@ test("regional encounter scenery stays outside the battlefield except at matchin
     const { ground: g, placements } = await scenery.run({
       request: { map, battle: { features } },
     });
-    assert.equal(g.segments, 72);
+    assert.equal(g.segments, 112);
     const permits = {
       pine: "wood",
       oak: "wood",
