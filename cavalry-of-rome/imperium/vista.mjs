@@ -1,3 +1,4 @@
+import { rollingMist } from "./mist.mjs";
 import { arrange } from "./anchors.mjs";
 import { effects, cues } from "./spectacle.mjs";
 import { panorama, overlook, frameCamera } from "./horizon.mjs";
@@ -125,6 +126,7 @@ export async function createVista(
     city,
     guard,
     clouds,
+    mist,
     atTitle = false,
     finale = false,
     armyTag = "",
@@ -403,6 +405,7 @@ export async function createVista(
         : a,
     );
     clouds = panorama(ground, g, rig, surface, scenery);
+    mist = rollingMist(ground, g, map);
     particles.reset(scenery);
     scene.background = C("#eac99e");
     scene.fog = new T.Fog(rig.fogTint, 27, rig.fog > 0.01 ? 48 : 67);
@@ -787,6 +790,7 @@ export async function createVista(
       !cinema && !!battle && w / h > 0.72 && w / h < 1.86 && zoom >= 1;
     if (water) water.visible = !closeBattle;
     if (clouds) clouds.visible = cinema;
+    mist?.(settings.motion ? now : 0, cinema, low || !settings.detail);
     if (settings.motion) {
       if (cinema) guard?.update(now);
       else {
