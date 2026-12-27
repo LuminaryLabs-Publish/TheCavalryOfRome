@@ -31,3 +31,11 @@ GameHost.stats() reports counts and submission time for the last rendered frame.
 [Rebuild the gallery or re-export the master](../art/README.md). The browser loads the three archives from the same origin. Run `python tools/zoom_check.py` for close views of the Sabine Road and Tibur, a return to normal detail, and a deliberately interrupted download in a fresh Chromium process. Run with `--download-only` to repeat only that failure case. Set CAPTURE for optional screenshots. The test checks the actual canvas resolution and submitted triangles in addition to the active detail setting. The regions and journeys runs also check for all three mesh archives. The scene counters report available models in each archive. The instance count records placements when Blender geometry is active and counts component meshes in the primitive fallback.
 
 On a shared software renderer, run each browser suite separately. To repeat selected theaters, set THEATERS to a comma-separated list of one-based chapter numbers for the regions test. For example, `THEATERS=9,10,11,12 python tools/qualify.py webgpu regions` checks the last four maps and their first engagements.
+
+## War council and battlefield checks
+
+Run `node tools/traverse.mjs conquest --council=0` and `node tools/traverse.mjs veteran --council=1` to issue all first and all second orders respectively. Omit the last flag for the original no-choice routes.
+
+`python tools/commander_check.py webgpu` starts a campaign, chooses, revokes and changes the first order, reloads, takes the Wedge into Tibur and tests the route forecast, close camera and locked journal. Use `webgl` or `fallback` to select the other renderers. Set LITE=1 to exercise the reduced detail tier. The simplified board has no inspection camera.
+
+`python tools/atlas_check.py webgl` reuses one renderer for twelve changes between theater and battlefield. It loads saved campaign checkpoints and commands an actual march at every stop. This isolates the presentation service from the full browser shell. To reuse a previously generated file from fixtures.mjs set FIXTURES to its path. Set THEATERS to a comma-separated list to focus on particular chapters. Set CAPTURE to an existing folder and CHROMIUM to your browser executable. Run graphics tests separately on memory-limited hosts.

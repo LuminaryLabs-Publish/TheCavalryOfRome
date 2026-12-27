@@ -1,3 +1,4 @@
+import { parchment, placeZ } from "./parchment.mjs";
 import { createSound } from "./sound.mjs";
 import {
   emblem,
@@ -257,10 +258,18 @@ function status() {
       false,
       "Open war journal",
     ) +
-    btn("center", emblem("focus"), "center", false, "Center selection");
+    (scene.inspect
+      ? btn(
+          "center",
+          emblem("focus"),
+          "center",
+          false,
+          "Inspect selection or return to overview",
+        )
+      : "");
   $("key")
     .querySelector(".center")
-    .setAttribute("aria-label", "Center selection");
+    ?.setAttribute("aria-label", "Inspect selection or return to overview");
   if (!b && order.complete)
     $("key").querySelector(".objective span").textContent += "  ✦";
 }
@@ -942,7 +951,7 @@ function journal() {
 function manual() {
   modal(
     "Field manual",
-    "<h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
+    "<h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. In 3D, use the crosshair or press I for a close view of the selected province or formation. Repeat to return to the overview. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
       btn("back", "Return to command", "primary"),
   );
 }
@@ -988,10 +997,14 @@ function options() {
   );
 }
 function backupView() {
+  root.querySelector("canvas")?.remove();
   root.classList.add("flat");
+  const paper = parchment(root);
   const labels = root.querySelector(".markers");
   return {
+    preview: paper.preview,
     show() {
+      paper.draw(map, b, s);
       labels.replaceChildren();
       function put(x, z, text, cls, id) {
         const node = document.createElement("button");
@@ -1031,7 +1044,7 @@ function backupView() {
         map.sites.forEach((p) =>
           put(
             p.x,
-            p.z + (p.i === 5 || p.i === 9 ? 0.6 : 0) * (map.id % 2 ? -1 : 1),
+            placeZ(p, map),
             p.name + (p.i === 10 ? " ✦" : ""),
             "place " +
               route(s, p.i) +
@@ -1276,10 +1289,10 @@ function action(id) {
       await paint();
     },
     center: () => {
-      if (b) scene.focus?.(...point(u), 1.25);
+      if (b) scene.inspect?.(...point(u));
       else {
         const p = map.sites[s.target];
-        scene.focus?.(p.x, p.z, 1.25);
+        scene.inspect?.(p.x, p.z);
       }
     },
     rest: () =>
@@ -1427,6 +1440,7 @@ async function boot() {
       "=": "in",
       "-": "out",
       "?": "help",
+      ...(scene.inspect ? { i: "center" } : {}),
       ...(b ? { e: "end", n: "next" } : {}),
     }[e.key.toLowerCase()];
     if (id) {
