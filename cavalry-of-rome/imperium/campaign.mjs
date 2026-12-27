@@ -1,4 +1,4 @@
-import {mission,guardedRoad} from './war.mjs'
+import { mission, guardedRoad } from "./war.mjs";
 import { createEngine, defineDomainServiceKit } from "../vendor/runtime.mjs";
 import {
   theaters,
@@ -59,6 +59,18 @@ function begin(difficulty = "normal", chapter = 0) {
   return s;
 }
 const integer = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
+function validReport(r) {
+  return (
+    !!r &&
+    integer(r.chapter, 0, 11) &&
+    integer(r.target, 1, 10) &&
+    integer(r.day, 1, 19) &&
+    integer(r.rounds, 1, 21) &&
+    integer(r.lost, 0, 8) &&
+    integer(r.gold, 0, 500) &&
+    typeof r.win === "boolean"
+  );
+}
 export function validate(s) {
   check(
     s?.version === 1 &&
@@ -83,6 +95,7 @@ export function validate(s) {
       integer(s.morale, 0, 100) &&
       integer(s.day, 1, 40) &&
       integer(s.serial, 4, 1e6) &&
+      s.roster.every((u) => Number(u.id.split("-")[1]) <= s.serial) &&
       integer(s.fame, 0, 1e6),
     "Invalid stores",
   );
@@ -105,6 +118,19 @@ export function validate(s) {
       new Set(s.roster.map((u) => u.id)).size === s.roster.length,
     "Invalid formations",
   );
+  check(
+    s.record.every(validReport) &&
+      (s.phase !== "report" ||
+        (validReport(s.report) &&
+          s.report.chapter === s.chapter &&
+          s.report.target === s.target)),
+    "Invalid reports",
+  );
+  check(
+    !["chapter", "victory"].includes(s.phase) ||
+      (s.held.includes(10) && (s.phase === "victory") === (s.chapter === 11)),
+    "Invalid chapter boundary",
+  );
   check(!!s.session === (s.phase === "battle"), "Invalid encounter");
   if (s.session) {
     const t = s.session.battle,
@@ -118,7 +144,10 @@ export function validate(s) {
         route(s, s.target) === "Open",
       "Invalid battle",
     );
-    const initial = encounter({...s,reinforced:s.session.reinforced??false}).board;
+    const initial = encounter({
+      ...s,
+      reinforced: s.session.reinforced ?? false,
+    }).board;
     check(
       JSON.stringify(b.features) === JSON.stringify(initial.featureCells) &&
         JSON.stringify(b.blockedCells) === JSON.stringify(initial.blockedCells),
@@ -136,6 +165,8 @@ export function validate(s) {
           }
           return (
             a.unitId === u.id &&
+            a.label === u.label &&
+            ["ready", "routed", "destroyed"].includes(u.status) &&
             a.unitType === u.type &&
             a.side === u.side &&
             integer(u.q, -4, 4) &&
@@ -147,11 +178,33 @@ export function validate(s) {
         }),
       "Invalid positions",
     );
+    check(
+      t.players.attacker &&
+        t.players.defender &&
+        b.units.some((u) => alive(u) && u.side === "attacker") &&
+        b.units.some((u) => alive(u) && u.side === "defender"),
+      "Missing army",
+    );
+    check(
+      Array.isArray(t.events) &&
+        t.events.every(
+          (e) =>
+            (e.damage === undefined || integer(e.damage, 0, 6)) &&
+            (e.type !== "doctrine-played" ||
+              Object.hasOwn(DOCTRINE_DEFS, e.cardType)),
+        ),
+      "Invalid event log",
+    );
     for (const p of Object.values(t.players))
       check(
         integer(p.command, 0, 6) &&
           integer(p.supply, 0, 6) &&
           integer(p.momentum, 0, 4) &&
+          Array.isArray(p.hand) &&
+          p.hand.length <= 4 &&
+          Array.isArray(p.drawPile) &&
+          Array.isArray(p.discardPile) &&
+          p.hand.length + p.drawPile.length + p.discardPile.length === 24 &&
           [...p.hand, ...p.drawPile, ...p.discardPile].every((c) =>
             Object.hasOwn(DOCTRINE_DEFS, c.type),
           ),
@@ -218,8 +271,11 @@ function closeBattle(s, map) {
       s.supply = Math.min(20, s.supply + 1);
     }
   }
-  const distinction=win&&mission(s.chapter,s.target)[1](b,lost)
-  if(distinction){s.gold+=12;s.fame+=15}
+  const distinction = win && mission(s.chapter, s.target)[1](b, lost);
+  if (distinction) {
+    s.gold += 12;
+    s.fame += 15;
+  }
   s.report = {
     distinction,
     chapter: s.chapter,
@@ -367,9 +423,11 @@ async function apply(s, a, map, field) {
         s.supply >= 1 && s.roster.length,
         "Rest or recruit before marching",
       );
-      const reinforced=guardedRoad(s)===s.target; const { battle } = await field.run({
+      const reinforced = guardedRoad(s) === s.target;
+      const { battle } = await field.run({
         orders: {
-          reinforced,chapter: s.chapter,
+          reinforced,
+          chapter: s.chapter,
           target: s.target,
           stance: s.stance,
           roster: s.roster,
@@ -380,7 +438,8 @@ async function apply(s, a, map, field) {
         seed: [s.chapter, s.target, s.day, s.stance].join("/"),
         model: s.model,
       });
-      s.session.reinforced=reinforced;const t = s.session.battle,
+      s.session.reinforced = reinforced;
+      const t = s.session.battle,
         p = t.players.attacker;
       p.supply += s.stance === 0 ? 1 : s.stance === 2 ? -1 : 0;
       p.momentum = Math.min(

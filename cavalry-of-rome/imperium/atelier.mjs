@@ -163,24 +163,44 @@ function masonry({ biome }) {
         0,
         a * 1.25,
       );
-  const towerKeep=sculpt(),market=sculpt(),granary=sculpt(),foundry=sculpt()
-  for(let m of [towerKeep,market,granary,foundry])m.pole('#887254',0,.065,0,1.94,.13,1.94)
-  tower(towerKeep,-.23,-.12,1.7)
-  towerKeep.spire(roof,-.23,2,-.12,.76,.55,.76)
-  house(towerKeep,.27,.18,.78,.58,.13)
-  for(let side of [-1,1]){
-    tower(granary,.48*side,-.25,1.18)
-    granary.spire('#d99940',.48*side,1.46,-.25,.76,.59,.76)
-    house(market,.46*side,-.24,.69,.76,.13)
-    for(let i=0;i<5;i++)market.box(i%2?ivory:wine,.46*side+(i-2)*.16,.64,.33,.16,.065,.62,0,.21)
-    for(let a of [-1,1])market.pole(umber,.46*side+a*.32,.35,.57,.04,.45,.04)
-    foundry.pole('#6c4735',side*.37,1.05,-.33,.27,1.57,.27)
-    foundry.pole('#a77442',side*.37,1.8,-.33,.32,.12,.32)
+  const towerKeep = sculpt(),
+    market = sculpt(),
+    granary = sculpt(),
+    foundry = sculpt();
+  for (let m of [towerKeep, market, granary, foundry])
+    m.pole("#887254", 0, 0.065, 0, 1.94, 0.13, 1.94);
+  tower(towerKeep, -0.23, -0.12, 1.7);
+  towerKeep.spire(roof, -0.23, 2, -0.12, 0.76, 0.55, 0.76);
+  house(towerKeep, 0.27, 0.18, 0.78, 0.58, 0.13);
+  for (let side of [-1, 1]) {
+    tower(granary, 0.48 * side, -0.25, 1.18);
+    granary.spire("#d99940", 0.48 * side, 1.46, -0.25, 0.76, 0.59, 0.76);
+    house(market, 0.46 * side, -0.24, 0.69, 0.76, 0.13);
+    for (let i = 0; i < 5; i++)
+      market.box(
+        i % 2 ? ivory : wine,
+        0.46 * side + (i - 2) * 0.16,
+        0.64,
+        0.33,
+        0.16,
+        0.065,
+        0.62,
+        0,
+        0.21,
+      );
+    for (let a of [-1, 1])
+      market.pole(umber, 0.46 * side + a * 0.32, 0.35, 0.57, 0.04, 0.45, 0.04);
+    foundry.pole("#6c4735", side * 0.37, 1.05, -0.33, 0.27, 1.57, 0.27);
+    foundry.pole("#a77442", side * 0.37, 1.8, -0.33, 0.32, 0.12, 0.32);
   }
-  house(granary,0,.29,1.12,.54,.13)
-  house(foundry,0,.19,1.19,.78,.13)
-  foundry.box('#ff8d20',0,.41,.708,.19,.36,.04)
-  let out = {granary:granary.parts,foundry:foundry.parts,market:market.parts,watch:towerKeep.parts,
+  house(granary, 0, 0.29, 1.12, 0.54, 0.13);
+  house(foundry, 0, 0.19, 1.19, 0.78, 0.13);
+  foundry.box("#ff8d20", 0, 0.41, 0.708, 0.19, 0.36, 0.04);
+  let out = {
+    granary: granary.parts,
+    foundry: foundry.parts,
+    market: market.parts,
+    watch: towerKeep.parts,
     city: city.parts,
     fort: fort.parts,
     temple: temple.parts,
@@ -415,7 +435,8 @@ function relief({ request: { map, battle } }) {
     ground: {
       biome: map.biome,
       peaks,
-      seed: map.id, sites:map.sites.map(p=>[p.x,p.z]),
+      seed: map.id,
+      sites: map.sites.map((p) => [p.x, p.z]),
       battle: !!battle,
       palette: climates[map.biome],
     },
@@ -434,7 +455,11 @@ export function height(g, x, z) {
     );
   let h = 0.29 + wave * 0.45 + 0.13 * Math.cos(x * 0.8 - z * 0.85 + s);
   for (const [px, pz, size, width] of g.peaks) {
-    const d = Math.hypot((px-x)*.76+.15*Math.sin(z*4+s),pz-z+.12*Math.sin(x*6))/width;
+    const d =
+      Math.hypot(
+        (px - x) * 0.76 + 0.15 * Math.sin(z * 4 + s),
+        pz - z + 0.12 * Math.sin(x * 6),
+      ) / width;
     if (d < 1.81)
       h = Math.max(
         h,
@@ -445,12 +470,12 @@ export function height(g, x, z) {
     Math.hypot(x / 10.58, z / 7.26) +
     wave * 0.29 +
     Math.sin(x * 1.12 + z * 0.44 + s) * 0.043;
-  h-=5.7*Math.max(0,coast-.817)
-  for (let [cx,cz] of g.sites){
-    const d=(cx-x)**2+(cz-z)**2
-    if(d<2.1)h=.34+(h-.34)*math.smoothstep((d-.8)/1.3)
+  h -= 5.7 * Math.max(0, coast - 0.817);
+  for (let [cx, cz] of g.sites) {
+    const d = (cx - x) ** 2 + (cz - z) ** 2;
+    if (d < 2.1) h = 0.34 + (h - 0.34) * math.smoothstep((d - 0.8) / 1.3);
   }
-  return h
+  return h;
 }
 function dress({ request: { map, battle }, ground: g }) {
   const rand = rng(723 + map.id * 57 + (battle ? 9 : 0)),
@@ -463,7 +488,7 @@ function dress({ request: { map, battle }, ground: g }) {
       const [x, z] = point(f);
       if (f.type === "wood")
         for (let a of [-1, 0, 1])
-          put("pine", x + 0.33 * a, z - 0.52, 0.41 + rand() * 0.14,0,.05);
+          put("pine", x + 0.33 * a, z - 0.52, 0.41 + rand() * 0.14, 0, 0.05);
       if (f.type === "rock") put("rock", x, z, 1.04);
       if (f.type === "farm") put("villa", x + 0.44, z - 0.42, 0.47);
       if (f.type === "bridge") put("bridge", x, z, 0.99);
@@ -471,7 +496,9 @@ function dress({ request: { map, battle }, ground: g }) {
   } else {
     for (const p of map.sites) {
       put(
-        p.i === 0 || p.i === 10 ? "city" : ['granary','foundry','temple','fort','watch','market'][p.kind],
+        p.i === 0 || p.i === 10
+          ? "city"
+          : ["granary", "foundry", "temple", "fort", "watch", "market"][p.kind],
         p.x,
         p.z,
         p.i % 10 ? 0.572 : 0.831,
@@ -515,7 +542,7 @@ function dress({ request: { map, battle }, ground: g }) {
       )
         continue;
       const y = height(g, x, z);
-      if (y < 0.11&&!battle) continue;
+      if (y < 0.11 && !battle) continue;
       const model =
         y > 1.14 || rand() < (map.biome === "desert" ? 0.83 : 0.12)
           ? "rock"
@@ -530,7 +557,7 @@ function dress({ request: { map, battle }, ground: g }) {
         z,
         (0.118 + rand() * 0.239) * (battle ? 2.28 : 1),
         rand() * 6.28,
-        y - (y>1?.1:.04),
+        y - (y > 1 ? 0.1 : 0.04),
       );
     }
   }
