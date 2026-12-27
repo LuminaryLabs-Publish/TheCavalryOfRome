@@ -1,10 +1,49 @@
 {
- "id":"rome.atelier","version":"1","inputs":{"climate":"object"},
- "steps":[
-   {"id":"towns","use":"rome.masonry","version":"1","bind":{"climate":"input.climate"}},
-   {"id":"armies","use":"rome.foundry","version":"1","bind":{"climate":"input.climate"}},
-   {"id":"wilds","use":"rome.landscape","version":"1","bind":{"climate":"input.climate"}}
- ],
- "outputs":{"towns":"object","armies":"object","wilds":"object"},
- "publish":{"towns":"towns.models","armies":"armies.models","wilds":"wilds.models"}
+  "id": "rome.atelier",
+  "version": "1",
+  "inputs": {
+    "climate": "object"
+  },
+  "steps": [
+    {
+      "id": "towns",
+      "use": "rome.masonry",
+      "version": "1",
+      "bind": {
+        "climate": "input.climate"
+      }
+    },
+    {
+      "id": "armies",
+      "use": "rome.foundry",
+      "version": "1",
+      "bind": {
+        "climate": "input.climate"
+      }
+    },
+    {
+      "id": "wilds",
+      "use": "rome.landscape",
+      "version": "1",
+      "bind": {
+        "climate": "input.climate"
+      }
+    },
+    {
+      "id": "catalog",
+      "use": "rome.catalog",
+      "version": "1",
+      "bind": {
+        "towns": "towns.models",
+        "armies": "armies.models",
+        "wilds": "wilds.models"
+      }
+    }
+  ],
+  "outputs": {
+    "objects": "object"
+  },
+  "publish": {
+    "objects": "catalog.objects"
+  }
 }

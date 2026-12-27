@@ -1,3 +1,8 @@
+import {
+  createObjectRegistryKit,
+  instanceGeometry,
+} from "../vendor/runtime.mjs";
+import { tile, reliefGrid } from "./surfaces.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { height } from "./atelier.mjs";
 import { point, hexes, key, route } from "./war.mjs";
@@ -6,17 +11,18 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 const C = (color) => new T.Color(color);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function reliefGeometry(g) {
-  const n = g.battle ? 72 : 160,
-    geo = new T.PlaneGeometry(34, 29, n, n);
-  geo.rotateX(-Math.PI / 2);
+  const { positions, indices, uv } = reliefGrid(g, height, g.battle ? 72 : 160);
+  const geo = new T.BufferGeometry();
+  geo.setIndex(indices);
+  geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   const v = geo.attributes.position,
     colors = [];
   const pal = g.palette.map(C);
   for (let j = 0; j < v.count; j++) {
     const x = v.getX(j),
       z = v.getZ(j),
-      y = height(g, x, z);
-    v.setY(j, y);
+      y = v.getY(j);
     const grain = Math.sin(x * 171 + z * 37) * Math.cos(z * 71) * 0.085;
     let c = pal[0]
       .clone()
@@ -39,7 +45,12 @@ function reliefGeometry(g) {
       );
     if (!g.battle && y < 0.115) c = C("#dab77f");
     if (!g.battle && y < -0.016) c = C("#1f908b");
-    c.multiplyScalar(1 + grain);
+    const n = g.battle ? 73 : 161;
+    let shade = 0;
+    for (const d of [-1, 1, -n, n])
+      if (j + d >= 0 && j + d < v.count)
+        shade += Math.max(0, v.getY(j + d) - y);
+    c.multiplyScalar((1 + grain) * (1 - Math.min(0.28, shade * 0.25)));
     colors.push(c.r, c.g, c.b);
   }
   geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
@@ -54,7 +65,43 @@ function addMesh(parent, geo, material) {
 }
 const standard = (opts) =>
   new T.MeshStandardMaterial({ roughness: 0.88, ...opts });
-function ocean(group) {
+// Keep the four active surface pairs across scene changes. Dispose only the
+// materials when changing chapters. Wrapped, mipmapped textures are shared.
+function surfaceProvider() {
+  const tiles = new Map(),
+    textures = new Map();
+  function channel(d, name) {
+    const ref = d.textures[name];
+    const id = d.id + "/" + ref.assetId;
+    if (!textures.has(id)) {
+      const family = ref.assetId.slice(0, -2),
+        n = d.textureResolution.width;
+      if (!tiles.has(family)) tiles.set(family, tile(family, n));
+      const t = new T.DataTexture(tiles.get(family)[name], n, n);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.generateMipmaps = true;
+      t.magFilter = T.LinearFilter;
+      t.minFilter = T.LinearMipmapLinearFilter;
+      t.repeat.set(...d.uv.scale);
+      t.needsUpdate = true;
+      textures.set(id, t);
+    }
+    return textures.get(id);
+  }
+  return (d, options = {}) => {
+    const m = standard({
+      roughness: d.roughness,
+      metalness: d.metalness,
+      depthWrite: d.depthWrite,
+      ...options,
+      normalMap: channel(d, "normal"),
+      roughnessMap: channel(d, "roughness"),
+    });
+    m.normalScale.set(...d.normalScale);
+    return m;
+  };
+}
+function ocean(group, material) {
   const geo = new T.PlaneGeometry(44, 34, 110, 98);
   geo.rotateX(-Math.PI / 2);
   const v = geo.attributes.position,
@@ -78,11 +125,7 @@ function ocean(group) {
   }
   geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
   geo.computeVertexNormals();
-  return addMesh(
-    group,
-    geo,
-    standard({ vertexColors: true, roughness: 0.37, metalness: 0.19 }),
-  );
+  return addMesh(group, geo, material);
 }
 function line(group, points, r, c) {
   const geo = new T.TubeGeometry(
@@ -104,7 +147,7 @@ function clear(group) {
   group.clear();
   for (let o of objects) o.dispose();
 }
-function populate(group, models, placements) {
+function populate(group, models, placements, surface, rig) {
   const geometries = {
     box: () => new T.BoxGeometry(),
     pole: () => new T.CylinderGeometry(0.5, 0.5, 1, 7),
@@ -120,32 +163,31 @@ function populate(group, models, placements) {
     base.rotation.y = a.yaw ?? 0;
     base.scale.setScalar(a.scale);
     base.updateMatrix();
-    for (const p of models[a.model]) {
-      const kind = p.shape;
-      if (!batches.has(kind)) batches.set(kind, []);
-      part.position.set(p.x, p.y, p.z);
-      part.rotation.set(p.rx, p.ry, p.rz);
-      part.scale.set(p.w, p.h, p.d);
+    for (const p of models[a.model].parts) {
+      const kind = p.geometry.descriptorId;
+      const material = p.material.descriptorId,
+        key = kind + "/" + material;
+      if (!batches.has(key))
+        batches.set(key, { kind, material, transforms: [], items: [] });
+      const batch = batches.get(key);
+      part.position.fromArray(p.transform.position);
+      part.quaternion.fromArray(p.transform.rotation);
+      part.scale.fromArray(p.transform.scale);
       part.updateMatrix();
-      batches
-        .get(kind)
-        .push([
-          new T.Matrix4().multiplyMatrices(base.matrix, part.matrix),
-          C(p.c),
-          a.delta,
-        ]);
+      const mat = new T.Matrix4().multiplyMatrices(base.matrix, part.matrix);
+      batch.transforms.push(...mat.elements);
+      batch.items.push([mat, C(p.material.metadata.tint), a.delta]);
     }
   }
-  for (let [kind, items] of batches) {
+  for (const { kind, material, items, transforms } of batches.values()) {
+    const instances = instanceGeometry(kind, transforms);
     const mesh = new T.InstancedMesh(
       geometries[kind](),
-      standard({ roughness: kind === "pole" ? 0.51 : 0.82 }),
-      items.length,
+      surface(rig.materials[material]),
+      instances.count,
     );
-    items.forEach(([matrix, color], i) => {
-      mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, color);
-    });
+    mesh.instanceMatrix.array.set(instances.transforms);
+    items.forEach(([, color], i) => mesh.setColorAt(i, color));
     mesh.receiveShadow = true;
     mesh.castShadow = true;
     group.add(mesh);
@@ -180,8 +222,12 @@ export async function createVista(engine, docs, holder, select, settings) {
     weather = new T.Group(),
     fx = new T.Group();
   scene.add(ground, actors, weather, fx);
-  const sun = new T.DirectionalLight(0xffe2af, 3.3);
-  sun.position.set(-8, 12, 5);
+  engine.installKit(createObjectRegistryKit());
+  const surface = surfaceProvider(),
+    rim = new T.DirectionalLight();
+  let rig, modelClimate;
+  const sun = new T.DirectionalLight();
+
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.autoUpdate = false;
@@ -197,8 +243,8 @@ export async function createVista(engine, docs, holder, select, settings) {
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.022;
-  const sky = new T.HemisphereLight(0xfff6e2, 0x8895ab, 1.74);
-  scene.add(sky, sun);
+  const sky = new T.HemisphereLight();
+  scene.add(sky, sun, rim);
   const atelier = engine.n.sequence.prepare(docs.atelier),
     layout = engine.n.sequence.prepare(docs.scenery),
     impacts = engine.n.sequence.prepare(docs.effects);
@@ -347,28 +393,37 @@ export async function createVista(engine, docs, holder, select, settings) {
   }
   async function build() {
     clear(ground);
-    const art = await atelier.run({ climate: map });
-    models = { ...art.towns, ...art.armies, ...art.wilds };
+    if (modelClimate !== map.biome) {
+      const { objects } = await atelier.run({ climate: map });
+      engine.n.object.loadSnapshot({ objects });
+      models = engine.n.object.getSnapshot().objects;
+      modelClimate = map.biome;
+    }
     const res = await layout.run({
       request: { map, battle: battle ? { features: battle.features } : null },
     });
     g = res.ground;
-    const mist = ["mist", "rain", "dust", "snow"].includes(map.weather);
+    rig = res.rig;
     scene.background = C("#123d50");
-    scene.fog = new T.FogExp2(
-      map.weather === "dust" ? 0xf7c08e : 0xadcaca,
-      mist ? 0.016 : 0.008,
-    );
-    sun.intensity = mist ? 2.7 : 3.3;
-    sky.intensity = mist ? 1.52 : 1.74;
+    scene.fog = new T.FogExp2(rig.fogTint, rig.fog);
+    for (const d of rig.lights) {
+      const light = { sky, sun, rim }[d.id];
+      light.color.set(d.color);
+      light.intensity = d.intensity;
+      light.castShadow = d.castsShadow;
+      if (d.position) light.position.set(...d.position);
+      if (d.metadata.ground) light.groundColor.set(d.metadata.ground);
+    }
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.needsUpdate = true;
     addMesh(
       ground,
       reliefGeometry(g),
-      standard({ vertexColors: true, flatShading: true }),
+      surface(rig.materials.soil, { vertexColors: true }),
     );
     water = null;
     if (!battle) {
-      water = ocean(ground);
+      water = ocean(ground, surface(rig.materials.sea, { vertexColors: true }));
       for (const [i, j] of map.edges) {
         const a = map.sites[i],
           b = map.sites[j],
@@ -408,7 +463,7 @@ export async function createVista(engine, docs, holder, select, settings) {
         m.position.set(x, 0.031, z);
       }
     }
-    populate(ground, models, res.placements);
+    populate(ground, models, res.placements, surface, rig);
     weatherLayer();
   }
   function ring(x, y, z, r, color, opacity = 0.93) {
@@ -553,7 +608,7 @@ export async function createVista(engine, docs, holder, select, settings) {
           burst(...point(old));
       lastBattle = battle;
     }
-    populate(actors, models, things);
+    populate(actors, models, things, surface, rig);
     sun.shadow.needsUpdate = true;
     redraw();
   }
@@ -624,7 +679,16 @@ export async function createVista(engine, docs, holder, select, settings) {
         );
       v.needsUpdate = true;
       wind.position.x = Math.sin(now * 0.00061);
-      if (water) water.position.y = Math.sin(now * 0.0017) * 0.022;
+      if (water) {
+        water.position.y = Math.sin(now * 0.0017) * 0.022;
+        water.material.normalMap.offset.set(
+          (now * 0.000015) % 1,
+          (now * 0.000009) % 1,
+        );
+        water.material.roughnessMap.offset.copy(
+          water.material.normalMap.offset,
+        );
+      }
     }
     if (fxCloud) {
       const tick = Math.floor((now - fxStart) * 0.03);
@@ -706,6 +770,7 @@ export async function createVista(engine, docs, holder, select, settings) {
     zoom: (factor) => (factor ? focus(...pan, zoom * factor) : focus(0, 0, 1)),
     stats: () => ({
       provider: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2",
+      models: Object.keys(models ?? {}).length,
       ...metrics,
     }),
   };

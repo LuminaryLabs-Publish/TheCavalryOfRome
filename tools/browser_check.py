@@ -44,6 +44,8 @@ def run(name):
         assert page.evaluate('GameHost.stats().provider')==dict(webgpu='WebGPU',webgl='WebGL2',fallback='Simplified board')[name]
         page.wait_for_timeout(800)
         snap('map')
+        if name!='fallback':
+            assert page.evaluate('GameHost.stats().models')==23
         page.locator('.place[data-pick="0"]').focus()
         page.keyboard.press('ArrowRight')
         page.keyboard.press('Enter')

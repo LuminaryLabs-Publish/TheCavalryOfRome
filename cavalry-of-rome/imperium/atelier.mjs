@@ -1,3 +1,4 @@
+import { library, climateRig } from "./surfaces.mjs";
 import { operation } from "./campaign.mjs";
 import { math, sampleParticles } from "../vendor/runtime.mjs";
 import { hexes, point } from "./war.mjs";
@@ -564,6 +565,13 @@ function dress({ request: { map, battle }, ground: g }) {
   return { placements };
 }
 export const artOps = [
+  operation(
+    "rome.catalog",
+    { towns: "object", armies: "object", wilds: "object" },
+    { objects: "object" },
+    library,
+  ),
+  operation("rome.light", { request: "object" }, { rig: "object" }, climateRig),
   ...Object.entries({ masonry, foundry, landscape }).map(([name, make]) =>
     operation(
       "rome." + name,

@@ -16,6 +16,6 @@ node tools/traverse.mjs veteran
 python3 tools/browser_check.py
 ```
 
-The traversals submit public orders including the same delegated choices offered in the UI. Frontier and Veteran pursue the nearest open end of the scripted route. Conquest also attacks every optional site. Retry count includes discarded chapter attempts. Battles and rounds in the final ledger exclude those discarded attempts.
+The traversals submit public orders including the same delegated choices offered in the UI. Frontier and Veteran select the open site with the highest map index. Conquest selects the lowest, attacking every optional site before the capital. Retry count includes discarded chapter attempts. Battles and rounds in the final ledger exclude those discarded attempts.
 
 Browser checks use Python Playwright with an installed Chromium. Set CHROMIUM to a compatible Chromium executable if needed. Pass webgpu, webgl or fallback to select one run. CAPTURE can point to an existing folder for optional review images. The checks use a temporary local HTTP host and a fresh context. They do not connect to a production multiplayer server. Software-backed graphics checks establish functional coverage only.
