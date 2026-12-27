@@ -29,9 +29,10 @@ const check = (ok, why) => {
   if (!ok) throw Error(why);
 };
 export const alive = (u) => u.strength > 0 && u.status === "ready";
+export const capacity = (u) => 6 + Number(u.wins >= 3) + Number(u.wins >= 8);
 const opening = ["heavy", "medium", "light", "medium"];
 const levy = (s, type) =>
-  s.roster.push({ type, hp: 6, id: "ala-" + ++s.serial });
+  s.roster.push({ type, wins: 0, hp: 6, id: "ala-" + ++s.serial });
 function begin(difficulty = "normal", chapter = 0) {
   check(["normal", "veteran"].includes(difficulty), "Invalid difficulty");
   const s = {
@@ -112,7 +113,8 @@ export function validate(s) {
       s.roster.every(
         (u) =>
           ranks.includes(u.type) &&
-          integer(u.hp, 1, 6) &&
+          integer(u.wins ?? 0, 0, 120) &&
+          integer(u.hp, 1, capacity(u)) &&
           /^ala-\d+$/.test(u.id),
       ) &&
       new Set(s.roster.map((u) => u.id)).size === s.roster.length,
@@ -172,7 +174,11 @@ export function validate(s) {
             integer(u.q, -4, 4) &&
             integer(u.r, -4, 4) &&
             Math.abs(u.q + u.r) <= 4 &&
-            integer(u.strength, 0, 6) &&
+            u.maxStrength ===
+              (u.side === "attacker"
+                ? capacity(s.roster.find((v) => v.id === u.id))
+                : 6) &&
+            integer(u.strength, 0, u.maxStrength) &&
             integer(u.morale, 0, 100)
           );
         }),
@@ -248,6 +254,10 @@ function closeBattle(s, map) {
   for (const u of s.roster) {
     const fighter = b.units.find((f) => f.id === u.id);
     u.hp = fighter.strength;
+    if (win && u.hp > 0) {
+      u.wins = (u.wins ?? 0) + 1;
+      if (u.wins >= 3) u.hp = Math.min(capacity(u), u.hp + 1);
+    }
   }
   s.roster = s.roster.filter((u) => u.hp > 0);
   const lost = before - s.roster.length;
@@ -349,6 +359,8 @@ async function apply(s, a, map, field) {
       startFame: s.startFame ?? 0,
       model: s.model,
     });
+    retry.gold += Math.floor(s.chapter / 4) * 34;
+    retry.supply = Math.min(12, 7 + s.perks[1]);
     return retry;
   }
   if (s.phase === "battle") {
@@ -383,7 +395,7 @@ async function apply(s, a, map, field) {
     s.target = 1;
     s.phase = "map";
     while (s.roster.length < 4) levy(s, opening[s.roster.length]);
-    for (const u of s.roster) u.hp = 6;
+    for (const u of s.roster) u.hp = capacity(u);
     return s;
   }
   check(s.phase === "map", "Order unavailable");
@@ -411,7 +423,7 @@ async function apply(s, a, map, field) {
       s.supply = Math.min(20, s.supply + 3);
       s.gold += 5 + s.held.length;
       s.morale = Math.min(100, s.morale + 5);
-      for (const u of s.roster) u.hp = Math.min(6, u.hp + 2);
+      for (const u of s.roster) u.hp = Math.min(capacity(u), u.hp + 2);
       if (fail(s)) s.phase = "lost";
       break;
     case "march": {
@@ -454,7 +466,9 @@ async function apply(s, a, map, field) {
       );
       for (const u of t.battle.units)
         if (u.side === "attacker") {
-          u.strength = s.roster.find((x) => x.id === u.id).hp;
+          const source = s.roster.find((x) => x.id === u.id);
+          u.maxStrength = capacity(source);
+          u.strength = source.hp;
           u.morale = Math.min(
             100,
             Math.max(20, s.morale + [0, -8, 12][s.stance]),

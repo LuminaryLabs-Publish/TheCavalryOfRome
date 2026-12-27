@@ -1,3 +1,4 @@
+import { capacity } from "./campaign.mjs";
 import { mission, guardedRoad } from "./war.mjs";
 import {
   openGame,
@@ -242,7 +243,7 @@ function strategic() {
       ),
     )
     .join("");
-  const strain = s.roster.reduce((v, u) => v + 6 - u.hp, 0);
+  const strain = s.roster.reduce((v, u) => v + capacity(u) - u.hp, 0);
   const go = !s.supply
     ? "Rest to refill supply"
     : !s.roster.length
@@ -290,7 +291,12 @@ function strategic() {
     lead +
     "</p></div>" +
     block(
-      "Your column · " + s.roster.length + " / 8",
+      "Your column · " +
+        s.roster.length +
+        " / 8" +
+        (s.roster.some((u) => u.wins >= 3)
+          ? " · " + s.roster.filter((u) => u.wins >= 3).length + " veteran"
+          : ""),
       '<div class="roster">' +
         roster +
         '</div><div class="minor">Recruit with denarii · ' +
@@ -365,7 +371,10 @@ function tactics() {
     u.label +
     " · " +
     u.strength +
-    '/6</h3><p class="minor">Morale ' +
+    "/" +
+    u.maxStrength +
+    (u.maxStrength > 6 ? " ★" : "") +
+    '</h3><p class="minor">Morale ' +
     u.morale +
     " · Move " +
     st.move +
@@ -535,7 +544,7 @@ function journal() {
 function manual() {
   modal(
     "Field manual",
-    "<h3>Secure the road</h3><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
+    "<h3>Secure the road</h3><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
       btn("close", "Return to command", "primary"),
   );
 }
@@ -715,7 +724,9 @@ async function pick(id) {
       v.label +
         " · " +
         v.strength +
-        "/6 · " +
+        "/" +
+        v.maxStrength +
+        " · " +
         v.morale +
         " morale · " +
         (s.session.battle.players.attacker.command < 2

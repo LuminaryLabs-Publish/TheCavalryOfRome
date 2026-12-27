@@ -46,6 +46,12 @@ function turnLog(state, event) {
   if (state.log.length > 100) state.log.shift();
 }
 
+// Field veterans have reserve strength beyond the usual six. A promotion
+// must never reduce the damage of an equally healthy formation.
+function fightingFraction(unit) {
+  return Math.min(1, unit.strength / Math.min(6, unit.maxStrength));
+}
+
 function checkOutcome(state) {
   const attackers = activeUnits(state, 'attacker').length;
   const defenders = activeUnits(state, 'defender').length;
@@ -266,14 +272,14 @@ export function performCombatAction(original, command) {
     const armor = UNIT_STATS[defender.type].armor;
     const charge = attacker.type === 'heavy' && attacker.movedSteps >= 2 && distance === 1 ? 2 : 0;
     const moralePenalty = attacker.morale < 35 ? 1 : 0;
-    const damage = Math.max(1, Math.round(base.attack * attacker.strength / attacker.maxStrength) + charge - armor - moralePenalty);
+    const damage = Math.max(1, Math.round(base.attack * fightingFraction(attacker)) + charge - armor - moralePenalty);
     const dealt = applyDamage(defender, damage, charge ? 8 : 0);
     attacker.acted = true;
     state.ordersRemaining -= 1;
     const events = [{ type: 'unit-attacked', attackerId: attacker.id, defenderId: defender.id, damage: dealt, charge: charge > 0 }];
     // Immediate, once-per-exchange counterattack only at melee range.
     if (living(defender) && distance === 1) {
-      const counter = Math.max(1, Math.round(UNIT_STATS[defender.type].counter * defender.strength / defender.maxStrength) - UNIT_STATS[attacker.type].armor);
+      const counter = Math.max(1, Math.round(UNIT_STATS[defender.type].counter * fightingFraction(defender)) - UNIT_STATS[attacker.type].armor);
       const counterDealt = applyDamage(attacker, counter);
       events.push({ type: 'counterattacked', attackerId: defender.id, defenderId: attacker.id, damage: counterDealt });
     }

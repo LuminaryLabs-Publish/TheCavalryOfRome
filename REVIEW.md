@@ -29,3 +29,15 @@ Added unit type letters, short movement animations, damage and counterattack mes
 ### 4. Recovery and access
 
 The first keyboard traversal skipped an adjacent province. Arrow navigation now favors linked roads and restores focus through redraws. Added a last-day warning, persistent storage alert, save validation for reports, positions, combatants, doctrine hands and events, and a no-GPU path. Node tests exercise corrupt saves, loss and retry. The browser regression runs the served source at the real Pages URL prefix. Software WebGL2 completed the tactical loop and recovered an intentionally corrupted latest save from the previous command. With storage and both GPU APIs unavailable the simplified board still permitted recruitment, movement, retreat, journal and restart. A stale round notification was cleared on phase changes.
+
+### 5. Release and long campaigns
+
+A short route alone did not establish a playable war. Larger traversals exposed severe late attrition. The first Veteran run exhausted the column in Asia Minor. A full-conquest retry ran out of time in Latium. Formations now retain experience, gain reserve strength after three and eight victories and recover a point after veteran wins. An initial version inadvertently reduced attack power after promotion at equal health. The combat calculation now caps effective fighting strength at the original six and has its own regression test. Retrying late chapters provides replacement funds. Controls, starting troops and deadlines remain different on Veteran.
+
+| Traversal | Capitals | Recorded captures | Recorded rounds | Chapter retries |
+| --- | ---: | ---: | ---: | ---: |
+| Frontier | 12 | 72 | 473 | 0 |
+| Full conquest | 12 | 120 | 754 | 0 |
+| Veteran | 12 | 72 | 627 | 8 |
+
+All traversals use public commands and real combat. The timeline retains only the successful attempt after retrying a chapter. Veteran remains demanding and needs independent player testing. A separate fixed-reward regression follows another 72-encounter path. See [domain coverage](DOMAINS.md) for the precise limits of native integration, [tools](tools/README.md) for replay commands and [the production plan](plan.md) for the release gates.
