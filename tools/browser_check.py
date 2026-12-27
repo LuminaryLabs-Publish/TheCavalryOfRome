@@ -62,6 +62,7 @@ def run(name):
         snap('map')
         if name!='fallback':
             assert page.evaluate('GameHost.stats().models')==83
+            assert page.evaluate('GameHost.stats().sculpted === 83 && GameHost.stats().playModels === 83')
         page.locator('.place[data-pick="0"]').focus()
         page.keyboard.press('ArrowRight')
         page.keyboard.press('Enter')

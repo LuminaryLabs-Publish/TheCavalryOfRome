@@ -306,7 +306,9 @@ export async function createVista(
   function resize() {
     renderer.setPixelRatio(
       Math.min(
-        devicePixelRatio,
+        settings.detail && !low
+          ? Math.max(1.25, devicePixelRatio)
+          : devicePixelRatio,
         settings.detail ? 2 : 1,
         Math.sqrt(
           8355840 / Math.max(1, holder.clientWidth * holder.clientHeight),
@@ -560,9 +562,11 @@ export async function createVista(
       if (settings.motion && clips.size && !document.hidden) {
         const remaining = unitsFor(prior, clips);
         clear(formations);
+        currentFormation = remaining;
         armies = populate(formations, models, remaining, surface, rig, {
           region: map.id,
           book,
+          quality: detailTier,
           pen,
           hero: true,
         });
@@ -861,6 +865,7 @@ export async function createVista(
       particles: particles.count(),
       peakParticles,
       detailTier,
+      resolution: [canvas.width, canvas.height],
       screen: cinema ? "film" : battle ? "battle" : "map",
     };
   }

@@ -228,7 +228,7 @@ export function sculptedGroup(
     );
     const paint = surface(rig.materials.paint, {
       props: true,
-      hero,
+      hero: hero || tier === "hero",
       vertexColors: true,
     });
     const mesh = new T.InstancedMesh(geo, paint, instances.count);
@@ -237,12 +237,14 @@ export function sculptedGroup(
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     if (tier === "far") {
-      // On a subpixel branch the outline would overwhelm the paint.
+      // Keep distant ink fine enough that needles don't turn into black flecks.
+      const ink = geo.attributes.inkWidth.array;
+      for (let i = 0; i < ink.length; i++) ink[i] *= 0.42;
       mesh.castShadow = false;
-      continue;
     }
     const hull = inkHull(mesh, pen);
     group.add(hull);
+    if (tier === "far") continue;
     if (
       actor.joints.size ||
       actors.some((s) => s.a.route || s.a.actions?.length)
