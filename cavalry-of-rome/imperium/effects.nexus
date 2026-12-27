@@ -1,0 +1,5 @@
+{
+ "id":"rome.impacts","version":"1","inputs":{"definition":"object"},
+ "steps":[{"id":"burst","use":"rome.particles","version":"1","bind":{"definition":"input.definition"}}],
+ "outputs":{"frames":"array"},"publish":{"frames":"burst.frames"}
+}

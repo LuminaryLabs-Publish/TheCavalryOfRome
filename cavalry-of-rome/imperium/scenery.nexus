@@ -1,0 +1,9 @@
+{
+ "id":"rome.scenery","version":"1","inputs":{"request":"object"},
+ "steps":[
+   {"id":"relief","use":"rome.relief","version":"1","bind":{"request":"input.request"}},
+   {"id":"dress","use":"rome.dress","version":"1","bind":{"request":"input.request","ground":"relief.ground"}}
+ ],
+ "outputs":{"ground":"object","placements":"array"},
+ "publish":{"ground":"relief.ground","placements":"dress.placements"}
+}
