@@ -2,11 +2,13 @@
 
 Command a Roman cavalry wing across a branching campaign. Win ground on a strategic map and fight for it in turn-based hex encounters.
 
-![The officer on the ridge above Tibur](review/sculpt/lookout.jpg)
+![A charge preview on the road to Tibur](review/command/webgpu-advance.jpg)
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Blender source](art/Miniatures.blend) · [Model gallery](review/sculpt/gallery.jpg) · [Tree study](review/sculpt/trees.png) · [Close view of the Sabine Road](review/sculpt/sabine-close.jpg)
 
-The new campaign miniatures use Blender geometry with the original ink and eight-band shading. Press + three times to see the detailed roofs, groves, standards and cavalry. Use the center camera control to return to the overview.
+Before your first march, open the [War council](review/command/webgpu-council.jpg). Guard the grain carts to regain supply after a victory with a surviving legion, or race ahead for extra Command in Wedge battles. The first march locks your choice for that theater. You can also march without a standing order.
+
+Select the cavalry and point to a destination to see their route. Double chevrons mark a charge. In the 3D view, press **I** or use the crosshair to [inspect the selected formation](review/command/webgpu-inspection.jpg). Use it again to return to the overview.
 
 Start the static host with `cd cavalry-of-rome && npm start`. Run `npm test` in that directory. See [the production plan](plan.md) and [the active spine](.agent/cavalry-of-rome-spine-v0.0.1.jsonl).
 
