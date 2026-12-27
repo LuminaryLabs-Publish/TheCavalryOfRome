@@ -57,7 +57,7 @@ function banner(m, v, rome) {
         0.083,
         -0.412 * s,
       );
-    m.orb(rome ? gild : iron, 0, 1.733, 0, 0.173, 0.173, 0.084);
+    m.orb(gild, 0, 1.722, 0, 0.173, 0.189, 0.084);
   } else if (v === 2) {
     m.use("metal").cone(light, 0, 1.785, 0, 0.146, 0.34, 0.148);
     m.box(brass, 0, 1.696, 0, 0.352, 0.055, 0.052);
@@ -70,10 +70,12 @@ function banner(m, v, rome) {
   // Each stripe hangs from the crossbar with a shared top and shaped hem.
   const w = v === 2 ? 0.47 : 0.626;
   for (let i = -3; i <= 3; i++) {
-    const split = v === 1 || (!rome && v === 0),
-      len =
-        (v === 2 ? 0.803 : 0.591) +
-        (split ? Math.abs(i) : 3 - Math.abs(i)) * 0.041;
+    const edge = Math.abs(i);
+    const len = rome
+      ? [0.714 - edge * 0.041, 0.591 + edge * 0.041, 0.926 - edge * 0.041][v]
+      : [0.558 + edge * 0.079, 0.645 + (edge % 2) * 0.162, 0.792 + i * 0.055][
+          v
+        ];
     m.box(
       Math.abs(i) === 3 ? light : color,
       (w * i) / 7,
@@ -94,9 +96,19 @@ function banner(m, v, rome) {
     );
     m.use("cloth");
   }
-  if (v === 0) {
+  if (!rome && v === 0) {
+    m.orb(gild, 0, 1.159, 0.077, 0.283, 0.283, 0.039);
+    m.orb(dark, 0, 1.159, 0.094, 0.203, 0.203, 0.033);
+  } else if (!rome && v === 1) {
+    m.orb(light, 0, 1.135, 0.078, 0.245, 0.239, 0.041);
+    for (const s of signs)
+      m.cone(light, 0.105 * s, 1.217, 0.078, 0.092, 0.237, 0.044, -s * 0.38);
+  } else if (!rome) {
+    m.box(light, 0, 1.161, 0.078, 0.075, 0.425, 0.034, 0.795);
+    m.box(light, 0, 1.161, 0.081, 0.075, 0.425, 0.034, -0.795);
+  } else if (v === 0) {
     m.box(light, 0, 1.159, 0.072, 0.204, 0.204, 0.024, pi / 4);
-    m.orb(rome ? red : dark, 0, 1.159, 0.089, 0.125, 0.125, 0.036);
+    m.orb(red, 0, 1.159, 0.089, 0.125, 0.125, 0.036);
   } else if (v === 1) {
     for (const s of signs)
       m.orb(light, s * 0.087, 1.161, 0.074, 0.069, 0.232, 0.038, -s * 0.409);

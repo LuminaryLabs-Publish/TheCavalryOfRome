@@ -52,6 +52,7 @@ def run(name):
         command('close')
         command('settings')
         page.locator('[data-option=fast]').check()
+        page.locator('[data-option=night]').check()
         page.locator('[data-option=musicVolume]').press('ArrowLeft')
         command('close')
         command('begin')

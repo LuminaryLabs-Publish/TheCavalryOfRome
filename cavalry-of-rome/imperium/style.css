@@ -1583,3 +1583,115 @@ input[type="range"] {
     transition: none !important;
   }
 }
+.routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 5px;
+}
+.routes .over {
+  grid-column: 1/-1;
+}
+.routes button {
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+}
+.place:is(.Isolated, .Guarded) i {
+  background:
+    linear-gradient(47deg, transparent 40%, #243744 41% 58%, transparent 59%),
+    #a5c6cf;
+}
+.place.capital i {
+  width: 14px;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 80%,
+    78% 100%,
+    56% 80%,
+    56% 0,
+    44% 0,
+    44% 80%,
+    22% 100%,
+    0 80%
+  );
+}
+@media (max-width: 740px) {
+  .camera button,
+  #key .center,
+  nav button {
+    width: 44px;
+    min-height: 44px;
+  }
+  #key button {
+    height: 44px;
+  }
+  #notice {
+    max-width: calc(100% - 146px);
+  }
+  .markers .place::before {
+    inset: -11px 0;
+  }
+  .markers .move::before,
+  .markers .squad::before {
+    inset: -5px;
+  }
+  .markers .place.capital i {
+    width: 9px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #notice {
+    bottom: 2px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}
+/* Leave the procession and the surviving column visible behind the chronicle. */
+body:has(#sheet[open][data-kind="triumph"]) {
+  grid-template-rows: minmax(0, 1fr);
+}
+body:has(#sheet[open][data-kind="triumph"])
+  :is(header, #view > :not(canvas), #orders) {
+  display: none;
+}
+#sheet[data-kind="triumph"]::backdrop {
+  background: linear-gradient(90deg, #22151387, transparent 72%);
+  backdrop-filter: none;
+}
+#sheet[data-kind="triumph"] {
+  width: clamp(360px, 42vw, 500px);
+  margin-left: max(3.2vw, var(--side));
+  padding: 16px 24px;
+}
+#sheet[data-kind="triumph"] > .row {
+  min-height: 21px;
+}
+#sheet[data-kind="triumph"] h2 {
+  margin-bottom: 10px;
+  padding-bottom: 9px;
+}
+#sheet[data-kind="triumph"] p {
+  font-size: 14px;
+  margin-block: 9px;
+}
+@media (max-width: 780px) and (orientation: portrait) {
+  #sheet[data-kind="triumph"] {
+    width: min(94vw, 510px);
+    margin: auto auto max(12px, var(--safe));
+    max-height: 59dvh;
+  }
+  #sheet[data-kind="triumph"]::backdrop {
+    background: linear-gradient(0deg, #120e18ab, transparent 81%);
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  #sheet[data-kind="triumph"] {
+    width: min(47vw, 390px);
+    margin-left: var(--side);
+    padding: 12px 16px;
+  }
+  #sheet[data-kind="triumph"] h2 {
+    font-size: 24px;
+  }
+}

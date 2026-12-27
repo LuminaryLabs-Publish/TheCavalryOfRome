@@ -5,12 +5,13 @@ import { createObjectRegistryKit, createEngine } from "../vendor/runtime.mjs";
 import {
   artOps,
   height,
+  groundContact,
   catalog,
   variantCount,
   variantId,
 } from "../imperium/atelier.mjs";
 import { tile, reliefGrid } from "../imperium/surfaces.mjs";
-import { mapFor } from "../imperium/war.mjs";
+import { mapFor, point, encounter } from "../imperium/war.mjs";
 const e = createEngine({ sequence: { operations: artOps } });
 e.installKit(createObjectRegistryKit());
 const load = (name) =>
@@ -167,6 +168,16 @@ test("Tibur production library • every family has distinct structures, anchors
   }
   assert.equal(ids.size, 83);
   assert.deepEqual(ids, new Set(Object.keys(objects)));
+  const flags = Object.values(objects).filter((m) =>
+    m.parts.some((p) => p.metadata.rig === "flag"),
+  );
+  const cuts = flags.map((m) =>
+    m.parts
+      .filter((p) => p.metadata.rig === "flag" && p.transform.scale[1] > 0.5)
+      .map((p) => p.transform.scale[1])
+      .join(","),
+  );
+  assert.equal(new Set(cuts).size, 6);
 });
 test("mounted and standing rigs, articulated equipment and standards retain their pivots at range", async () => {
   const { objects } = await load("atelier").run({ climate: mapFor(3) });
@@ -209,5 +220,108 @@ test("mounted and standing rigs, articulated equipment and standards retain thei
     } else if (/^(rome|enemy)/.test(id)) require("pole", "flag");
     else if (id.startsWith("ship")) require("hull", "sail");
     else if (/^(pine|oak|cypress)/.test(id)) require("leaves");
+  }
+});
+
+test("regional relief keeps the campaign roads clear, roots planted and boats afloat", async () => {
+  const scenery = load("scenery"),
+    summits = new Map(),
+    shores = new Set();
+  for (let id = 0; id < 12; id++) {
+    const map = mapFor(id),
+      { ground: g, placements } = await scenery.run({
+        request: { map, battle: null },
+      });
+    const grid = reliefGrid(g, height, g.segments);
+    let coast = "",
+      peak = 0;
+    for (let i = 1; i < grid.positions.length; i += 3) {
+      coast += grid.positions[i] > 0 ? "1" : "0";
+      peak = Math.max(peak, grid.positions[i]);
+    }
+    shores.add(coast);
+    summits.set(map.biome, Math.max(peak, summits.get(map.biome) ?? 0));
+    for (const { x, z } of map.sites) {
+      assert.equal(height(g, x, z), 0.34, map.title);
+      assert.ok(Math.abs(groundContact(g, x, z) - 0.34) < 1e-6, map.title);
+    }
+    assert.ok(
+      placements.some((p) => p.model === "field") &&
+        placements.some((p) => p.model === "ship"),
+    );
+    for (const p of placements) {
+      const y = groundContact(g, p.x, p.z);
+      if (p.model === "ship") {
+        assert.equal(p.y, 0);
+        assert.ok(y < -0.15);
+      } else {
+        assert.ok(
+          p.y > 0 && Math.abs(p.y - y) < 0.011,
+          map.title + " " + p.model,
+        );
+      }
+    }
+    const trees = placements.filter((p) =>
+      ["pine", "oak", "cypress"].includes(p.model),
+    );
+    for (const [a, b] of map.edges) {
+      const i = map.sites[a],
+        j = map.sites[b];
+      for (let k = 0; k <= 24; k++) {
+        const t = k / 24,
+          x = i.x + (j.x - i.x) * t + 0.092 * Math.sin(t * 6.28),
+          z = i.z + (j.z - i.z) * t + 0.09 * Math.sin(t * 3.14),
+          y = height(g, x, z);
+        assert.ok(
+          y > 0.18 && Math.abs(groundContact(g, x, z) - y) < 0.035,
+          map.title + " grade",
+        );
+        assert.ok(
+          trees.every(
+            (p) =>
+              (x - p.x) ** 2 + (z - p.z) ** 2 > (0.085 + p.scale * 0.56) ** 2,
+          ),
+          map.title + " road",
+        );
+      }
+    }
+  }
+  assert.equal(shores.size, 12);
+  assert.equal(summits.size, 6);
+  assert.ok(summits.get("alpine") > summits.get("coast") * 2);
+});
+test("regional encounter scenery stays outside the battlefield except at matching Nexus feature cells", async () => {
+  const scenery = load("scenery");
+  for (let chapter = 0; chapter < 12; chapter++) {
+    const map = mapFor(chapter);
+    const { board } = encounter({ chapter, target: 1, roster: [], stance: 0 });
+    const features = board.featureCells;
+    const { ground: g, placements } = await scenery.run({
+      request: { map, battle: { features } },
+    });
+    assert.equal(g.segments, 72);
+    const permits = {
+      pine: "wood",
+      oak: "wood",
+      cypress: "wood",
+      rock: "rock",
+      villa: "farm",
+      bridge: "bridge",
+    };
+    for (const p of placements) {
+      if (Math.hypot(p.x, p.z) > 8.16) {
+        assert.ok(Math.abs(groundContact(g, p.x, p.z) - p.y) < 0.01);
+        continue;
+      }
+      assert.equal(p.y, 0.058);
+      assert.ok(
+        features.some((f) => {
+          const [x, z] = point(f);
+          return (
+            f.type === permits[p.model] && Math.hypot(p.x - x, p.z - z) < 0.8
+          );
+        }),
+      );
+    }
   }
 });

@@ -1,7 +1,7 @@
 import { library, climateRig } from "./surfaces.mjs";
 import { operation } from "./campaign.mjs";
 import { math, sampleParticles } from "../vendor/runtime.mjs";
-import { hexes, point } from "./war.mjs";
+import { point } from "./war.mjs";
 import { masonry } from "./model-towns.mjs";
 import { foundry } from "./model-troops.mjs";
 import { landscape, insignia } from "./model-world.mjs";
@@ -19,142 +19,380 @@ function rng(seed) {
   return () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
 }
+// Profiles control the two upland chains, coastline and woodland density.
+// Keep placement and relief on the same triangular sampling grid as vista.
+const regions = {
+  olive: {
+    span: 10.1,
+    depth: 6.55,
+    rise: 1.62,
+    count: 12,
+    woods: 175,
+    rock: 0.1,
+    farms: 16,
+  },
+  alpine: {
+    span: 11.1,
+    depth: 7.19,
+    rise: 3.68,
+    count: 18,
+    woods: 169,
+    rock: 0.33,
+    farms: 5,
+  },
+  pine: {
+    span: 10.4,
+    depth: 7.05,
+    rise: 1.87,
+    count: 10,
+    woods: 295,
+    rock: 0.08,
+    farms: 9,
+  },
+  desert: {
+    span: 11.8,
+    depth: 6.94,
+    rise: 1.34,
+    count: 6,
+    woods: 92,
+    rock: 0.74,
+    farms: 4,
+  },
+  ochre: {
+    span: 10.9,
+    depth: 6.78,
+    rise: 1.68,
+    count: 8,
+    woods: 124,
+    rock: 0.48,
+    farms: 11,
+  },
+  coast: {
+    span: 9.47,
+    depth: 5.76,
+    rise: 1.04,
+    count: 8,
+    woods: 161,
+    rock: 0.15,
+    farms: 10,
+  },
+};
+const sq = (x) => x * x;
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const blend = (a, b, t) => a + (b - a) * math.smoothstep(clamp(t));
+function roadDistance(g, x, z) {
+  let best = Infinity;
+  for (const [a, b, dx, dz, inv] of g.roads) {
+    const px = x - a,
+      pz = z - b,
+      t = clamp((px * dx + pz * dz) * inv);
+    best = Math.min(best, sq(px - dx * t) + sq(pz - dz * t));
+  }
+  return Math.sqrt(best);
+}
 function relief({ request: { map, battle } }) {
   const rand = rng(5253 + map.id),
+    { biome } = map,
+    region = regions[biome],
     peaks = [];
-  if (!battle)
-    for (let j = 0; j < 41; j++) {
-      let x = rand() * 23 - 11.5,
-        z = (rand() > 0.5 ? 1 : -1) * (4.2 + rand() * 2.45);
-      peaks.push([x, z, 0.6 + rand() * 2.45, 0.45 + rand() * 0.75]);
+  for (const side of [-1, 1]) {
+    const phase = rand() * Math.PI * 2;
+    for (let j = 0; j < region.count; j++) {
+      const t = (j + rand() * 0.75) / region.count,
+        x = (t * 2 - 1) * (battle ? 14 : 9),
+        z =
+          side *
+          ((battle ? 10.4 : region.depth * 0.79) +
+            Math.sin(t * 8 + phase) * 0.86 +
+            rand() * 0.81 -
+            0.36),
+        width = (biome === "alpine" ? 1.06 : 1.42) + rand() * 0.78;
+      peaks.push([
+        x,
+        z,
+        region.rise * (0.28 + 0.72 * rand()) * (battle && side > 0 ? 0.6 : 1),
+        1 / (width * width),
+      ]);
     }
-  return {
-    ground: {
-      biome: map.biome,
-      peaks,
-      seed: map.id,
-      sites: map.sites.map((p) => [p.x, p.z]),
-      battle: !!battle,
-      palette: climates[map.biome],
-    },
+  }
+  const g = {
+    biome,
+    peaks,
+    seed: map.id,
+    battle: !!battle,
+    palette: climates[biome],
+    segments: battle ? 72 : 160,
+    sites: map.sites.map((p) => [p.x, p.z, p.i % 10 ? 1.23 : 1.5]),
+    roads: map.edges.map(([i, j]) => {
+      const a = map.sites[i],
+        b = map.sites[j],
+        dx = b.x - a.x,
+        dz = b.z - a.z;
+      return [a.x, a.z, dx, dz, 1 / (dx * dx + dz * dz)];
+    }),
+    plots: [],
   };
+  // Reserve level terraces before meshing. Give the crop model a full grid
+  // cell beyond its footprint so its foundation never hangs over a bank.
+  if (!battle)
+    for (let j = 0; j < 240 && g.plots.length < region.farms; j++) {
+      const x = rand() * 17 - 8.5,
+        z = rand() * 10 - 5,
+        scale = 0.34 + rand() * 0.34,
+        r = scale * 0.74 + 0.28;
+      if (
+        roadDistance(g, x, z) < r + 0.18 ||
+        g.sites.some(([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r)) ||
+        g.plots.some(([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r))
+      )
+        continue;
+      const y = height(g, x, z);
+      if (y < 0.19 || y > 0.48) continue;
+      if (
+        [
+          [r, 0],
+          [-r, 0],
+          [0, r],
+          [0, -r],
+        ].some(([dx, dz]) => Math.abs(height(g, x + dx, z + dz) - y) > 0.17)
+      )
+        continue;
+      g.plots.push([x, z, r, y, scale, (rand() - 0.5) * 0.75]);
+    }
+  return { ground: g };
 }
 export function height(g, x, z) {
-  const s = g.seed;
-  const wave =
-    0.24 * Math.cos(x * 1.59 + s) * Math.sin(z * 1.54) +
-    0.073 * Math.sin(x * 3.8 + z * 2.1) +
-    0.036 * Math.sin(x * 9 - z * 4) +
-    0.018 * Math.sin(x * 23 + z * 17);
-  if (g.battle)
-    return (
-      Math.min(3, Math.max(0, Math.hypot(x, z) - 7.85) * 0.63) * (0.86 + wave)
-    );
-  let h = 0.29 + wave * 0.45 + 0.13 * Math.cos(x * 0.8 - z * 0.85 + s);
-  for (const [px, pz, size, width] of g.peaks) {
-    const d =
-      Math.hypot(
-        (px - x) * 0.76 + 0.15 * Math.sin(z * 4 + s),
-        pz - z + 0.12 * Math.sin(x * 6),
-      ) / width;
-    if (d < 1.81)
-      h = Math.max(
-        h,
-        0.27 + size * Math.max(0, 1 - d * 0.56) ** 1.17 + wave * 1.47,
-      );
+  const s = g.seed,
+    b = g.biome,
+    region = regions[b];
+  const broad = Math.cos(x * 0.85 + s) * Math.sin(z * 0.73 - 0.27 * s),
+    grain =
+      0.045 * Math.sin(x * 3.8 + z * 2.1 + s) +
+      0.024 * Math.sin(x * 7.3 - z * 4),
+    warpX = x + 0.33 * Math.sin(z * 0.83 + s) + grain,
+    warpZ = z + 0.31 * Math.cos(x * 1.17 - s) + grain,
+    radius = g.battle ? Math.sqrt(x * x + z * z) : 0;
+  if (g.battle && radius <= 8.16) return 0;
+  let ridge = 0;
+  for (const [px, pz, h, inv] of g.peaks) {
+    const d2 = (sq((px - warpX) * 0.78) + sq(pz - warpZ)) * inv;
+    if (d2 > 1) continue;
+    // Isolated serrated summits, flat-topped mesas or continuous low hills.
+    const shape =
+      b === "alpine"
+        ? 1 - Math.sqrt(d2)
+        : b === "ochre"
+          ? clamp(1.45 - d2 * 1.95)
+          : b === "desert"
+            ? clamp(1.76 - d2 * 2.2)
+            : sq(1 - d2);
+    ridge = Math.max(ridge, h * shape);
   }
-  const coast =
-    Math.hypot(x / 10.58, z / 7.26) +
-    wave * 0.29 +
-    Math.sin(x * 1.12 + z * 0.44 + s) * 0.043;
-  h -= 5.7 * Math.max(0, coast - 0.817);
-  for (let [cx, cz] of g.sites) {
-    const d = (cx - x) ** 2 + (cz - z) ** 2;
-    if (d < 2.1) h = 0.34 + (h - 0.34) * math.smoothstep((d - 0.8) / 1.3);
+  let valley =
+    0.314 + 0.089 * broad + grain + 0.052 * Math.cos(x * 0.61 - z * 0.82 + s);
+  if (b === "desert")
+    valley +=
+      0.158 *
+      sq(
+        0.5 +
+          0.5 * Math.sin(2.87 * x + 0.72 * z + 1.94 * Math.sin(0.83 * z + s)),
+      );
+  if (b === "pine") valley += 0.116 * Math.cos(z * 0.73 + x * 0.87 + s);
+  if (b === "alpine")
+    ridge += 0.092 * Math.abs(Math.sin(3.6 * warpX + warpZ * 2.04)) * ridge;
+  if (g.battle) {
+    const roll = 0.18 + (0.26 + 0.21 * broad + grain) * region.rise;
+    return blend(
+      0,
+      roll + ridge + Math.max(0, valley - 0.25),
+      (radius - 8.16) / 2.42,
+    );
+  }
+  // Headlands bend with longitude. Deep inlets distinguish the straits,
+  // the riverlands and the peninsula even without color or scenery.
+  const u = warpX / region.span,
+    bend = b === "coast" ? 1.24 : b === "olive" ? 0.84 : 0.45,
+    v = (warpZ + bend * Math.sin(u * 3.96 + s)) / region.depth,
+    shelf = Math.sqrt(u * u + v * v);
+  let bank = shelf + 0.047 * Math.sin(x * 1.27 + z * 0.62 + s) + grain * 0.68;
+  if (b === "coast")
+    bank +=
+      0.155 * Math.sin(x * 0.95 - z * 0.42 + s) +
+      0.086 * Math.cos(2.13 * z - x * 0.85);
+  if (b === "pine")
+    bank +=
+      0.49 *
+      clamp(1 - Math.abs(x - 1.51 * Math.sin(z + s) - s + 5) * 0.66) *
+      clamp(Math.abs(z) * 0.28);
+  if (b === "desert") bank -= 0.087 * Math.sin(2.73 * u + s);
+  let h =
+    valley +
+    ridge * clamp((1.15 - bank) * 3.4) -
+    5.6 * Math.max(0, bank - 0.91);
+  // The animated path deviates from the straight chord by at most .129.
+  // Grade a broad roadbed, then level each settlement across its entire base.
+  const road = roadDistance(g, x, z);
+  if (road < 1.03) h = blend(0.327 + 0.036 * broad, h, (road - 0.39) / 0.64);
+  for (const [a, d, w] of g.sites) {
+    const dist = sq(x - a) + sq(z - d);
+    if (dist <= w * w) return 0.34;
+    if (dist < sq(w + 0.45)) h = blend(0.34, h, (Math.sqrt(dist) - w) / 0.45);
+  }
+  for (const [a, d, w, y] of g.plots) {
+    const dist = sq(x - a) + sq(z - d);
+    if (dist <= w * w) return y;
+    if (dist < sq(w + 0.35)) h = blend(y, h, (Math.sqrt(dist) - w) / 0.35);
   }
   return h;
 }
+// Interpolate the same two triangles as the Nexus terrain mesh. Sampling the
+// continuous analytic height alone leaves roots airborne on sharp ridges.
+export function groundContact(g, x, z) {
+  const n = g.segments,
+    u = ((x + 17) * n) / 34,
+    v = ((z + 14.5) * n) / 29,
+    i = Math.floor(u),
+    j = Math.floor(v),
+    a = u - i,
+    b = v - j,
+    at = (p, q) => height(g, (p * 34) / n - 17, (q * 29) / n - 14.5);
+  return a + b <= 1
+    ? at(i, j) * (1 - a - b) + at(i + 1, j) * a + at(i, j + 1) * b
+    : at(i + 1, j + 1) * (a + b - 1) +
+        at(i + 1, j) * (1 - b) +
+        at(i, j + 1) * (1 - a);
+}
 function dress({ request: { map, battle }, ground: g }) {
   const rand = rng(723 + map.id * 57 + (battle ? 9 : 0)),
-    placements = [];
-  function put(model, x, z, scale, yaw = 0, y = height(g, x, z)) {
+    placements = [],
+    region = regions[g.biome],
+    forest = ["pine", "alpine"].includes(g.biome),
+    desert = g.biome === "desert";
+  const tree = () =>
+    forest ? "pine" : rand() < (desert ? 0.19 : 0.62) ? "oak" : "cypress";
+  const put = (model, x, z, scale, yaw, y) =>
     placements.push({ model, x, y, z, scale, yaw });
-  }
+  const occupied = [];
   if (battle) {
+    // Tactical features occupy the outer half of their hex. Keep the center
+    // clear for the formation disc and the road itself clear for movement.
     for (const f of battle.features) {
       const [x, z] = point(f);
       if (f.type === "wood")
-        for (let a of [-1, 0, 1])
-          put("pine", x + 0.33 * a, z - 0.52, 0.41 + rand() * 0.14, 0, 0.05);
-      if (f.type === "rock") put("rock", x, z, 1.04);
-      if (f.type === "farm") put("villa", x + 0.44, z - 0.42, 0.47);
-      if (f.type === "bridge") put("bridge", x, z, 0.99);
+        for (const a of [-1, 0, 1])
+          put(
+            tree(),
+            x + 0.32 * a,
+            z - 0.653 + 0.102 * Math.abs(a),
+            0.274 + 0.114 * rand(),
+            rand() * 6.28,
+            0.058,
+          );
+      if (f.type === "rock") put("rock", x, z, 0.94, rand() * 6.28, 0.058);
+      if (f.type === "farm")
+        put("villa", x + 0.35, z - 0.41, 0.315, 0.22, 0.058);
+      if (f.type === "bridge") put("bridge", x, z, 0.942, 0, 0.058);
     }
   } else {
     for (const p of map.sites) {
+      const city = p.i % 10 === 0;
       put(
-        p.i === 0 || p.i === 10
+        city
           ? "city"
           : ["granary", "foundry", "temple", "fort", "watch", "market"][p.kind],
         p.x,
         p.z,
-        p.i % 10 ? 0.572 : 0.831,
+        city ? 0.831 : 0.572,
         0.25,
+        0.34,
       );
-      for (let j = 0; j < 6; j++) {
-        let a = j * 1.047 + 0.2,
-          x = p.x + Math.cos(a) * 0.933,
-          z = p.z + Math.sin(a) * 0.792;
-        if (height(g, x, z) > 0.025)
-          put(j % 2 ? "villa" : "cypress", x, z, 0.237 + rand() * 0.206, a);
+      // Gates, roads and signposts remain visible from the command camera.
+      const start = rand() * Math.PI,
+        dist = city ? 1.116 : 0.906;
+      for (let j = 0; j < 9; j++) {
+        const a = start + j * 2.39996,
+          x = p.x + Math.cos(a) * dist,
+          z = p.z + Math.sin(a) * dist;
+        if (z > p.z + 0.54 && Math.abs(x - p.x) < 0.59) continue;
+        const house = j < 3,
+          scale = house ? 0.183 + rand() * 0.051 : 0.18 + rand() * 0.117;
+        const r = house ? scale * 1.16 : scale * 0.6;
+        if (
+          roadDistance(g, x, z) < 0.224 + r ||
+          occupied.some(([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r))
+        )
+          continue;
+        occupied.push([x, z, r]);
+        put(
+          house ? "villa" : tree(),
+          x,
+          z,
+          scale,
+          0.25,
+          groundContact(g, x, z),
+        );
       }
     }
-    for (let j = 0; j < 35; j++) {
-      const x = rand() * 21 - 10.5,
-        z = rand() * 11 - 5.5;
-      if (
-        height(g, x, z) > 0.18 &&
-        map.sites.every((p) => Math.hypot(x - p.x, z - p.z) > 1.2)
-      )
-        put("field", x, z, 0.4 + rand() * 0.46, rand() * 0.6);
+    for (const [x, z, r, y, scale, yaw] of g.plots)
+      put("field", x, z, scale, yaw, y);
+    const count = g.biome === "coast" ? 7 : 4;
+    for (let i = 0; i < count; i++) {
+      const a = ((i + 0.41) * Math.PI * 2) / count;
+      for (let j = 0; j < 10; j++) {
+        const d = 0.86 + j * 0.056,
+          x = region.span * d * Math.cos(a),
+          z = region.depth * d * Math.sin(a);
+        if (
+          [
+            [-0.74, 0],
+            [0.74, 0],
+            [0, 0.51],
+            [0, -0.51],
+            [0, 0],
+          ].some(([dx, dz]) => groundContact(g, x + dx, z + dz) > -0.16)
+        )
+          continue;
+        put("ship", x, z, 0.41 + rand() * 0.105, 0.53 * Math.cos(a), 0);
+        break;
+      }
     }
-    for (let [x, z] of [
-      [-8.9, 4.92],
-      [8.7, 5.4],
-      [-8.94, -4.42],
-      [8.6, -5.2],
-    ])
-      if (height(g, x, z) < -0.15) put("ship", x, z, 0.453, 0.326, 0);
   }
-  for (let j = 0; j < (battle ? 91 : 186); j++) {
+  const density = battle ? Math.round(region.woods * 0.68) : region.woods;
+  for (let j = 0; j < density; j++) {
     const cx = rand() * 24 - 12,
-      cz = rand() * 16 - 8;
-    for (let i = 0; i < 9; i++) {
-      const x = cx + rand() * 1.64 - 0.82,
-        z = cz + rand() * 1.21 - 0.605;
+      cz = rand() * (battle ? 22 : 15) - (battle ? 11 : 7.5);
+    for (let i = 0; i < 10; i++) {
+      const x = cx + rand() * 1.85 - 0.925,
+        z = cz + rand() * 1.53 - 0.765;
+      const scale = (0.141 + rand() * 0.255) * (battle ? 2.03 : 1),
+        r = scale * 0.42;
       if (
         battle
-          ? Math.hypot(x, z) < 8.25
-          : map.sites.some((p) => Math.hypot(x - p.x, z - p.z) < 1.19)
+          ? x * x + z * z < sq(8.38 + r)
+          : roadDistance(g, x, z) < 0.218 + scale * 0.82 ||
+            g.sites.some(
+              ([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r * 0.79),
+            ) ||
+            g.plots.some(
+              ([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r * 0.54),
+            )
       )
         continue;
-      const y = height(g, x, z);
-      if (y < 0.11 && !battle) continue;
-      const model =
-        y > 1.14 || rand() < (map.biome === "desert" ? 0.83 : 0.12)
-          ? "rock"
-          : ["pine", "alpine"].includes(map.biome)
-            ? "pine"
-            : rand() < 0.55
-              ? "cypress"
-              : "oak";
+      const y = groundContact(g, x, z);
+      if (
+        y < 0.116 ||
+        occupied.some(([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r))
+      )
+        continue;
+      occupied.push([x, z, r]);
+      const rock = y > (battle ? 1.93 : 1.14) || rand() < region.rock;
       put(
-        model,
+        rock ? "rock" : tree(),
         x,
         z,
-        (0.118 + rand() * 0.239) * (battle ? 2.28 : 1),
+        scale,
         rand() * 6.28,
-        y - (y > 1 ? 0.1 : 0.04),
+        y - (rock ? 0 : 0.009),
       );
     }
   }

@@ -52,6 +52,7 @@ export const files = [
 export function createSound(settings) {
   let ctx,
     main,
+    limiter,
     channel = {},
     scene = "title",
     weather = "sun",
@@ -87,7 +88,11 @@ export function createSound(settings) {
     if (!ctx || closed) return;
     const scalar = (key, d) =>
       Math.max(0, Math.min(1, Number(settings[key] ?? d)));
-    volume(main, document.hidden ? 0 : 0.88);
+    const night = !!settings.night;
+    limiter.threshold.setTargetAtTime(night ? -32 : -9, ctx.currentTime, 0.1);
+    limiter.ratio.setTargetAtTime(night ? 8 : 3, ctx.currentTime, 0.1);
+    limiter.knee.setTargetAtTime(night ? 18 : 8, ctx.currentTime, 0.1);
+    volume(main, document.hidden ? 0 : night ? 0.64 : 0.88);
     volume(
       channel.music,
       settings.music === false ? 0 : 0.43 * scalar("musicVolume", 0.71),
@@ -106,7 +111,7 @@ export function createSound(settings) {
     if (closed || !window.AudioContext) return;
     if (!ctx) {
       ctx = new AudioContext();
-      const limiter = ctx.createDynamicsCompressor();
+      limiter = ctx.createDynamicsCompressor();
       limiter.connect(ctx.destination);
       main = bus(limiter);
       for (const key of ["music", "effects", "ambience"])

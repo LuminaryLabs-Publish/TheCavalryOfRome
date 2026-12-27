@@ -64,6 +64,7 @@ const roman = [
 ];
 const settings = {
   fast: false,
+  night: false,
   ambience: true,
   musicVolume: 0.55,
   effectsVolume: 0.75,
@@ -393,7 +394,7 @@ function intel() {
         "Opposition · " + map.leader,
         "<p>" + esc(order.doctrine) + " " + esc(order.counter) + "</p>",
       ) +
-      btn("close", "Return to command", "primary"),
+      btn("back", "Return to command", "primary"),
   );
 }
 function doctrine(i) {
@@ -507,6 +508,43 @@ function preview(v) {
     " return"
   );
 }
+function routeList() {
+  const attacks = choices.targets
+    .map(({ unitId }, i) => {
+      const foe = b.units.find((a) => a.id === unitId);
+      const forecast = attackPreview(b, u.id, unitId);
+      return forecast
+        ? btn(
+            "strike-" + i,
+            esc(foe.label) + "<small>" + preview(forecast) + "</small>",
+          )
+        : "";
+    })
+    .join("");
+  const marches = choices.moves
+    .map((c, i) => {
+      const path = c.path.map((x) => key(x.q, x.r)).join(" → ");
+      const description =
+        (c.charge ? "Charge · " : "") +
+        c.steps +
+        (c.steps === 1 ? " step" : " steps") +
+        " · " +
+        c.cost +
+        " move";
+      return btn("ride-" + i, path + "<small>" + description + "</small>");
+    })
+    .join("");
+  return (
+    (attacks ? block("Attack · 2 Command", attacks, "routes") : "") +
+    (marches
+      ? block(
+          "Routes from " + key(u.q, u.r) + " · 1 Command",
+          marches,
+          "routes",
+        )
+      : "")
+  );
+}
 function unitInfo() {
   const st = UNIT_STATS[u.type],
     events = s.session.battle.events
@@ -528,12 +566,13 @@ function unitInfo() {
       " range · " +
       st.attack +
       " attack</p>" +
+      routeList() +
       block(
         "Latest orders",
         events.map((x) => "<p>" + esc(x) + "</p>").join("") ||
           "<p>Your command opens the battle.</p>",
       ) +
-      btn("close", "Return to battle", "primary"),
+      btn("back", "Return to battle", "primary"),
   );
 }
 function modal(name, content, closable = true, kind = "") {
@@ -577,7 +616,7 @@ function closeSheet() {
 function pause() {
   modal(
     "Campaign paused",
-    btn("close", "Resume", "primary") +
+    btn("back", "Resume", "primary") +
       btn("records", "War journal") +
       btn("manual", "Field manual") +
       btn("settings", "Settings") +
@@ -620,7 +659,7 @@ function credits() {
         .map(([n, p]) => '<a download href="./' + p + '">' + n + " license</a>")
         .join("") +
       "</div><h3>Thank you for playing</h3><p class=minor>With thanks to the open-source contributors behind our tools.</p></div>" +
-      btn("close", atTitle ? "Back to title" : "Return", "primary"),
+      btn("back", atTitle ? "Back to title" : "Return", "primary"),
     true,
     "credits",
   );
@@ -819,8 +858,8 @@ function journal() {
 function manual() {
   modal(
     "Field manual",
-    "<h3>Secure the road</h3><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
-      btn("close", "Return to command", "primary"),
+    "<h3>Secure the road</h3><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
+      btn("back", "Return to command", "primary"),
   );
 }
 function options() {
@@ -828,6 +867,7 @@ function options() {
     ["music", "Music", "musicVolume"],
     ["sound", "Command effects", "effectsVolume"],
     ["ambience", "Ambience", "ambienceVolume"],
+    ["night", "Night mix · quieter peaks"],
     ["detail", "High detail and shadows"],
     ["motion", "Camera and weather motion"],
     ["fast", "Fast orders"],
@@ -873,14 +913,33 @@ function backupView() {
         const node = document.createElement("button");
         node.dataset.pick = id;
         node.className = cls;
+        if (cls.includes("squad")) {
+          const current = b.units.find((a) => id === "unit:" + a.id);
+          node.setAttribute(
+            "aria-label",
+            (current.side === "attacker" ? "Roman " : "Enemy ") +
+              current.label +
+              " · " +
+              current.strength +
+              " strength",
+          );
+        }
+        if (cls.includes("place"))
+          node.setAttribute("aria-label", text + " · " + route(s, id));
         if (cls.includes("place")) node.append(document.createElement("i"));
         node.append(String(text));
-        node.style.cssText =
-          "left:" +
-          (50 + x * 5.5) +
-          "%;top:" +
-          (50 + z * 5.65) +
-          "%;transform:translate(-50%,-50%)";
+        // Percent offsets inside translate are based on the badge itself.
+        // Keep even the longest province names within the viewport.
+        const left = 50 + x * 5.5;
+        node.style.left = left + "%";
+        node.style.top =
+          "max(min(68px, 21%), " + (50 + z * (b ? 5.65 : 7.25)) + "%)";
+        node.style.transform =
+          "translate(clamp(calc(3px - " +
+          left +
+          "vw), -50%, calc(" +
+          (100 - left) +
+          "vw - 100% - 3px)), -50%)";
         node.onclick = () => pick(id);
         labels.append(node);
       }
@@ -890,7 +949,10 @@ function backupView() {
             p.x,
             p.z + (p.i === 5 || p.i === 9 ? 0.6 : 0) * (map.id % 2 ? -1 : 1),
             p.name + (p.i === 10 ? " ✦" : ""),
-            "place " + route(s, p.i) + (s.target === p.i ? " selected" : ""),
+            "place " +
+              route(s, p.i) +
+              (p.i === 10 ? " capital" : "") +
+              (s.target === p.i ? " selected" : ""),
             p.i,
           ),
         );
@@ -939,10 +1001,12 @@ async function paint(events = []) {
     scene.show();
     note("3D unavailable · simplified board");
   }
-  if (pickBefore)
-    root
-      .querySelector('[data-pick="' + pickBefore + '"]')
-      ?.focus({ preventScroll: true });
+  if (pickBefore) {
+    const same = [...root.querySelectorAll("[data-pick]")].find(
+      (el) => el.dataset.pick === pickBefore,
+    );
+    (same || root.querySelector(".selected"))?.focus({ preventScroll: true });
+  }
   if (prior)
     panel
       .querySelector('[data-ui="' + prior + '"]')
@@ -954,11 +1018,27 @@ async function paint(events = []) {
         '[data-pick="cell:' + key(move.q, move.r) + '"]',
       );
       if (!el) continue;
+      const route = move.path.map((c) => key(c.q, c.r)).join(" → ");
+      const hint =
+        (move.charge ? "Charge" : "Move") +
+        " · " +
+        move.steps +
+        (move.steps === 1 ? " step" : " steps") +
+        " · " +
+        move.cost +
+        " movement";
+      el.title = hint + " · " + route;
+      el.setAttribute("aria-label", el.title);
+      const initial = $("forecast").textContent;
+      el.onpointerenter = el.onfocusin = () => {
+        $("forecast").textContent = hint;
+      };
+      el.onpointerleave = el.onfocusout = () => {
+        if ($("forecast")) $("forecast").textContent = initial;
+      };
       if (move.charge) {
         el.classList.add("charge");
         el.textContent = "»";
-        el.title = "Two hexes · charge ready on contact";
-        el.setAttribute("aria-label", el.title + " at " + key(move.q, move.r));
       }
     }
     for (const target of choices.targets) {
@@ -1126,6 +1206,11 @@ function action(id) {
     pause,
     intel,
     unitinfo: unitInfo,
+    ride: () => {
+      const c = choices.moves[arg];
+      return pick("cell:" + key(c.q, c.r));
+    },
+    strike: () => pick("unit:" + choices.targets[arg].unitId),
     quarters,
     title: () => displayTitle(true),
     continue: async () => {
@@ -1153,6 +1238,7 @@ function action(id) {
     journal,
     settings: options,
     close: closeSheet,
+    back: closeSheet,
     in: () => scene.zoom(1.2),
     out: () => scene.zoom(0.84),
     fit: () => scene.zoom(0),

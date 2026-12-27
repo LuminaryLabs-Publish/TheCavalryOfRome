@@ -1,3 +1,5 @@
+import { effects, cues } from "./spectacle.mjs";
+import { panorama, overlook, frameCamera } from "./horizon.mjs";
 import { inkStudio, pigment } from "./ink.mjs";
 import { createObjectRegistryKit } from "../vendor/runtime.mjs";
 import { populate } from "./battalions.mjs";
@@ -64,7 +66,7 @@ function addMesh(parent, geo, material) {
 }
 const standard = pigment;
 function ocean(group, material) {
-  const geo = new T.PlaneGeometry(44, 34, 110, 98);
+  const geo = new T.PlaneGeometry(110, 110, 124, 124);
   geo.rotateX(-Math.PI / 2);
   const v = geo.attributes.position,
     c = [];
@@ -72,7 +74,7 @@ function ocean(group, material) {
     let x = v.getX(j),
       z = v.getZ(j);
     const ripples =
-      0.034 * Math.sin(14 * x + 3 * z) * Math.cos(z * 39) +
+      0.013 * Math.sin(3 * x + 3 * z) * Math.cos(z * 2) +
       0.014 * Math.sin(4 * x - z);
     v.setY(j, ripples);
     const b = clamp(
@@ -109,9 +111,38 @@ function clear(group) {
   group.clear();
   for (let o of objects) o.dispose();
 }
-export async function createVista(engine, docs, holder, select, settings) {
+export async function createVista(
+  engine,
+  docs,
+  holder,
+  select,
+  settings,
+  sound,
+) {
   const pen = T.uniform(0.88);
-  let armies, city;
+  let armies,
+    city,
+    guard,
+    clouds,
+    atTitle = false,
+    finale = false,
+    armyTag = "",
+    scenery = [],
+    detailTier = 1,
+    filmToken = "";
+  const film = new T.PerspectiveCamera(38, 1, 0.05, 105),
+    pageant = new T.Group(),
+    formations = new T.Group(),
+    villages = new T.Group();
+  const filmPen = T.uniform(1.41);
+  let recentMs = 16,
+    low = false,
+    samples = 0,
+    cool = 0,
+    settle = 0,
+    poseEnd = 0,
+    shadowAt = 0,
+    skin = 1;
   let canvas = document.createElement("canvas");
   const scene = new T.Scene(),
     view = new T.OrthographicCamera(-10, 10, 7, -7, 0.1, 95);
@@ -131,7 +162,7 @@ export async function createVista(engine, docs, holder, select, settings) {
     actors = new T.Group(),
     weather = new T.Group(),
     fx = new T.Group();
-  scene.add(ground, actors, weather, fx);
+  scene.add(ground, actors, weather, fx, formations, pageant, villages);
   engine.installKit(createObjectRegistryKit());
   const surface = inkStudio(),
     rim = new T.DirectionalLight();
@@ -139,14 +170,14 @@ export async function createVista(engine, docs, holder, select, settings) {
   const sun = new T.DirectionalLight();
 
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
   Object.assign(sun.shadow.camera, {
-    left: -13,
-    right: 13,
-    top: 13,
-    bottom: -13,
+    left: -15,
+    right: 15,
+    top: 15,
+    bottom: -15,
     near: 1,
     far: 39,
   });
@@ -157,25 +188,8 @@ export async function createVista(engine, docs, holder, select, settings) {
   scene.add(sky, sun, rim);
   const atelier = engine.n.sequence.prepare(docs.atelier),
     layout = engine.n.sequence.prepare(docs.scenery),
-    impacts = engine.n.sequence.prepare(docs.effects);
-  const emit = (id, velocity, acceleration, count) =>
-    impacts.run({
-      definition: {
-        id,
-        emitters: [
-          { id, count, lifetimeTicks: 31, velocity, acceleration, drag: 0.025 },
-        ],
-      },
-    });
-  const { frames } = await emit(
-    "sparks",
-    { min: [-1.35, 0.5, -1.35], max: [1.35, 3.54, 1.35] },
-    [0, -5, 0],
-    38,
-  );
-  let motionStart = -9999,
-    metrics = {},
-    slow = 0,
+    particles = await effects(engine, docs.effects, fx, settings, sound);
+  let metrics = {},
     zoom = 1,
     pan = [0, 0],
     basis = 0,
@@ -192,9 +206,6 @@ export async function createVista(engine, docs, holder, select, settings) {
     raf = 0,
     dirty = true,
     last = 0,
-    fxStart = -2000,
-    fxPos,
-    fxCloud,
     w = 1,
     h = 1,
     lastBattle;
@@ -213,10 +224,23 @@ export async function createVista(engine, docs, holder, select, settings) {
           ? Math.max(17.35, aspect * 12.8)
           : Math.max(19.7, aspect * 10.65)) / zoom;
     basis = span / w;
-    const ease = settings.motion
-      ? Math.max(0, 1 - (performance.now() - startTime) / 1250) ** 3
-      : 0;
-    const y = battle ? 23 : 16 - ease * 4.7;
+    const ease =
+      !battle && settings.motion && !atTitle
+        ? Math.max(0, 1 - (performance.now() - startTime) / 1250) ** 3
+        : 0;
+    const y = battle ? 23 : 16 - ease * 7.3;
+    pen.value = clamp(
+      (0.86 + (zoom - 1) * 0.49) * renderer.getPixelRatio(),
+      0.61,
+      2.12,
+    );
+    filmPen.value = Math.min(2.3, 1.45 * renderer.getPixelRatio());
+    const limitX = Math.max(0.01, (battle ? 8.8 : 10.45) - span * 0.41);
+    const limitZ = Math.max(
+      0.01,
+      (battle ? 7.84 : 7.4) - (span / aspect) * 0.41,
+    );
+    pan = [clamp(pan[0], -limitX, limitX), clamp(pan[1], -limitZ, limitZ)];
     view.position.set(pan[0] + ease * 3, y, pan[1] + 13);
     view.lookAt(pan[0], 0.34, pan[1]);
     Object.assign(view, {
@@ -245,20 +269,61 @@ export async function createVista(engine, docs, holder, select, settings) {
     }
     dirty = true;
   }
+  function adjustTerrain() {
+    if (!rig || !scenery.length) return;
+    clear(villages);
+    city = populate(villages, models, scenery, surface, rig, {
+      region: map.id,
+      pen,
+      quality: detailTier,
+    });
+    sun.shadow.needsUpdate = true;
+    dirty = true;
+  }
   function resize() {
     renderer.setPixelRatio(
-      Math.min(devicePixelRatio, settings.detail ? 1.55 : 1),
+      Math.min(
+        devicePixelRatio,
+        settings.detail ? 2 : 1,
+        Math.sqrt(
+          8355840 / Math.max(1, holder.clientWidth * holder.clientHeight),
+        ),
+      ) * skin,
     );
     renderer.setSize(holder.clientWidth, holder.clientHeight, false);
     renderer.shadowMap.enabled = settings.detail;
+    if (!settings.motion) {
+      particles.reset(scenery);
+      city?.update(0);
+      armies?.update(1e12);
+      guard?.update(0);
+      poseEnd = 0;
+    }
+    detailCheck();
     sun.shadow.needsUpdate = true;
     redraw();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(holder);
+  function detailCheck() {
+    const wanted =
+      !settings.detail || low
+        ? 0
+        : zoom > 1.58
+          ? 2
+          : zoom < 1.34
+            ? 1
+            : Math.max(1, detailTier);
+    if (wanted !== detailTier) {
+      detailTier = wanted;
+      adjustTerrain();
+    }
+  }
   function focus(x, z, mag = zoom) {
+    startTime = -9999;
     zoom = clamp(mag, 0.91, 2.35);
-    pan = [clamp(x, -7, 7), clamp(z, -5, 5)];
+    pan = [x, z];
+    detailCheck();
     redraw();
   }
   function marker(at, cls, html, title, cmd) {
@@ -314,8 +379,15 @@ export async function createVista(engine, docs, holder, select, settings) {
     });
     g = res.ground;
     rig = res.rig;
-    scene.background = C("#123d50");
-    scene.fog = new T.FogExp2(rig.fogTint, rig.fog);
+    scenery = res.placements.map((a) =>
+      a.model === "city"
+        ? { ...a, variant: (map.id + (a.x < 0 ? 0 : 1)) % 4 }
+        : a,
+    );
+    clouds = panorama(ground, g, rig, surface, scenery);
+    particles.reset(scenery);
+    scene.background = C("#eac99e");
+    scene.fog = new T.Fog(rig.fogTint, 27, rig.fog > 0.01 ? 48 : 67);
     for (const d of rig.lights) {
       const light = { sky, sun, rim }[d.id];
       light.color.set(d.color);
@@ -331,9 +403,9 @@ export async function createVista(engine, docs, holder, select, settings) {
       reliefGeometry(g),
       surface(rig.materials.soil, { vertexColors: true }),
     );
-    water = null;
+    water = ocean(ground, surface(rig.materials.sea, { vertexColors: true }));
+    if (battle) water.position.y = -1;
     if (!battle) {
-      water = ocean(ground, surface(rig.materials.sea, { vertexColors: true }));
       for (const [i, j] of map.edges) {
         const a = map.sites[i],
           b = map.sites[j],
@@ -348,7 +420,15 @@ export async function createVista(engine, docs, holder, select, settings) {
       }
     } else {
       // Roads and impassable water appear on the same axial cells used by combat.
-      for (const cell of hexes(4)) {
+      const tiles = hexes(4),
+        plinth = new T.InstancedMesh(
+          new T.CylinderGeometry(0.965, 0.974, 0.054, 6),
+          surface(rig.materials.soil, { transparent: true, opacity: 0.78 }),
+          tiles.length,
+        );
+      plinth.receiveShadow = true;
+      ground.add(plinth);
+      for (const [i, cell] of tiles.entries()) {
         const [x, z] = point(cell),
           f = battle.features.find((a) => a.q === cell.q && a.r === cell.r);
         const color =
@@ -360,24 +440,11 @@ export async function createVista(engine, docs, holder, select, settings) {
             road: "#cda766",
             farm: "#bfad60",
           }[f?.type] || g.palette[(cell.q + cell.r) % 2 === 0 ? 0 : 1];
-        const geo = new T.CylinderGeometry(0.967, 0.979, 0.054, 6);
-        const m = addMesh(
-          ground,
-          geo,
-          standard({
-            color,
-            transparent: true,
-            opacity: f?.type?.match(/river|bridge/) ? 1 : 0.65,
-          }),
-        );
-        m.position.set(x, 0.031, z);
+        plinth.setMatrixAt(i, new T.Matrix4().makeTranslation(x, 0.031, z));
+        plinth.setColorAt(i, C(color));
       }
     }
-    city = populate(ground, models, res.placements, surface, rig, {
-      region: map.id,
-      pen,
-      quality: 2,
-    });
+    adjustTerrain();
     weatherLayer();
   }
   function ring(x, y, z, r, color, opacity = 0.93) {
@@ -390,16 +457,47 @@ export async function createVista(engine, docs, holder, select, settings) {
     m.position.set(x, y, z);
   }
   async function show(s, world, choices = {}) {
+    const events = choices.events ?? [],
+      prior = lastBattle;
     map = world;
     battle = s.session?.battle.battle ?? null;
-    if (!settings.motion) motionStart = -9999;
+    finale = s.phase === "victory";
+    // Let the decisive blow land before clearing the board for a report.
+    // Campaign state and save have already been committed.
+    if (!battle && prior && s.phase === "report" && events.length) {
+      const first = performance.now(),
+        end = first + (settings.fast ? 230 : 480);
+      const clips = cues(
+        prior,
+        prior,
+        events,
+        first,
+        settings,
+        map.weather,
+        particles.burst,
+      );
+      if (settings.motion && clips.size && !document.hidden) {
+        const remaining = unitsFor(prior, clips);
+        clear(formations);
+        armies = populate(formations, models, remaining, surface, rig, {
+          region: map.id,
+          pen,
+          hero: true,
+        });
+        poseEnd = end;
+        dirty = true;
+        await new Promise((done) =>
+          setTimeout(done, Math.max(0, end - performance.now())),
+        );
+      }
+    }
     const tag = map.id + "-" + (battle ? s.target : "map");
     if (tag !== active) {
       active = tag;
       zoom = 1;
       pan = [0, 0];
       lastBattle = null;
-      fxStart = -2000;
+      armyTag = "";
       await build();
       startTime = performance.now();
       resize();
@@ -407,8 +505,20 @@ export async function createVista(engine, docs, holder, select, settings) {
     clear(actors);
     markers = [];
     labels.replaceChildren();
-    const things = [];
-    motionStart = -9999;
+    const now = performance.now(),
+      things = [];
+    const clips = battle
+      ? cues(
+          lastBattle,
+          battle,
+          events,
+          now,
+          settings,
+          map.weather,
+          particles.burst,
+        )
+      : new Map();
+    if (clips.size) poseEnd = now + 1550;
     if (!battle) {
       for (let p of map.sites) {
         let mode = route(s, p.i),
@@ -416,7 +526,29 @@ export async function createVista(engine, docs, holder, select, settings) {
           chosen = s.target === p.i,
           y = height(g, p.x, p.z);
         const size = p.i % 10 ? 0.6 : 0.86;
+        const raise = !!(
+          prior &&
+          s.phase === "report" &&
+          s.report.win &&
+          s.report.target === p.i
+        );
+        if (raise) {
+          particles.burst(
+            "celebration",
+            p.x,
+            y + 0.45,
+            p.z,
+            now + 160,
+            "standard",
+          );
+          poseEnd = now + 1450;
+        }
         things.push({
+          key: p.i,
+          actions:
+            raise && settings.motion
+              ? [{ kind: "raise", at: now, ms: settings.fast ? 368 : 865 }]
+              : [],
           model: owned ? "rome" : "enemy",
           x: p.x - 0.286,
           y: y + 0.43,
@@ -463,8 +595,7 @@ export async function createVista(engine, docs, holder, select, settings) {
         const [x, z] = point(u),
           own = u.side === "attacker",
           chosen = u.id === choices.id,
-          target = choices.targets?.some((a) => a.unitId === u.id),
-          facing = own ? Math.PI : 0;
+          target = choices.targets?.some((a) => a.unitId === u.id);
         const mat = own ? "#811623" : "#064873";
         const m = addMesh(
           actors,
@@ -479,35 +610,6 @@ export async function createVista(engine, docs, holder, select, settings) {
           chosen || target ? 0.769 : 0.693,
           chosen ? 0xffda47 : target ? 0xff5126 : own ? 0xffc37d : 0x72d3ff,
         );
-        const old = lastBattle?.units.find((v) => v.id === u.id);
-        let delta;
-        if (settings.motion && old && (old.q !== u.q || old.r !== u.r)) {
-          const [ox, oz] = point(old);
-          delta = [ox - x, oz - z];
-          motionStart = performance.now();
-        }
-        for (let j of u.type === "heavy" ? [0] : [-1, 1])
-          things.push({
-            actions: delta
-              ? [
-                  {
-                    at: motionStart,
-                    ms: 540,
-                    path: [
-                      [x + delta[0], z + delta[1]],
-                      [x, z],
-                    ],
-                  },
-                ]
-              : [],
-            key: u.id + j,
-            model: u.side + u.type,
-            x: x + j * 0.241,
-            y: 0.19,
-            z,
-            scale: u.type === "heavy" ? 0.645 : 0.601,
-            yaw: facing,
-          });
         marker(
           [x, 0.135, z + 0.566],
           "squad " +
@@ -527,122 +629,140 @@ export async function createVista(engine, docs, holder, select, settings) {
             " morale",
           "unit:" + u.id,
         );
-        if (old && old.strength > u.strength) burst(x, z);
       }
-      for (const old of lastBattle?.units ?? [])
-        if (alive(old) && !alive(battle.units.find((v) => v.id === old.id)))
-          burst(...point(old));
+      things.push(...unitsFor(battle, settings.motion ? clips : new Map()));
       lastBattle = battle;
     }
-    armies = populate(actors, models, things, surface, rig, {
-      region: map.id,
-      pen,
-      hero: true,
-    });
-    sun.shadow.needsUpdate = true;
+    const keyTag =
+      tag + JSON.stringify(things.map((a) => [a.model, a.x, a.z, a.key]));
+    if (armyTag !== keyTag || clips.size) {
+      armyTag = keyTag;
+      clear(formations);
+      armies = populate(formations, models, things, surface, rig, {
+        region: map.id,
+        pen,
+        hero: true,
+      });
+      sun.shadow.needsUpdate = true;
+    }
+    if (filmToken !== map.id + "/" + finale) {
+      filmToken = map.id + "/" + finale;
+      clear(pageant);
+      guard = populate(
+        pageant,
+        models,
+        overlook(pageant, rig, surface, finale, s.roster),
+        surface,
+        rig,
+        { region: map.id, pen: filmPen, hero: true },
+      );
+    }
     redraw();
   }
-  function burst(x, z) {
-    clear(fx);
-    fxStart = performance.now();
-    fxPos = [x, z];
-    const geom = new T.BufferGeometry();
-    geom.setAttribute(
-      "position",
-      new T.Float32BufferAttribute(new Float32Array(38 * 3), 3),
-    );
-    fxCloud = new T.Points(
-      geom,
-      new T.PointsMaterial({
-        color: 0xffca60,
-        size: 0.123,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
-    fx.add(fxCloud);
+  function unitsFor(board, clips) {
+    const units = [];
+    for (const u of board.units) {
+      const actions = clips.get(u.id) ?? [],
+        farewell = actions.find((a) => a.kind === "rout");
+      if (!alive(u) && !farewell) continue;
+      const [x, z] = point(u);
+      for (const j of u.type === "heavy" ? [0] : [-1, 1])
+        units.push({
+          actions,
+          key: u.id + j,
+          model: u.side + u.type,
+          x: x + j * 0.252,
+          y: 0.19,
+          z,
+          scale: u.type === "heavy" ? 0.62 : 0.615,
+          yaw: u.side === "attacker" ? Math.PI : 0,
+          retired: farewell ? farewell.at + farewell.ms : 0,
+        });
+    }
+    return units;
   }
   function animate(now) {
     raf = requestAnimationFrame(animate);
-    if (!active || document.hidden) return;
-    if (settings.motion && now - startTime < 1450) redraw();
-    const moving = settings.motion && now - last >= (settings.detail ? 40 : 75);
-    if (
-      now - last > 180 &&
-      last &&
-      now - last < 1500 &&
-      document.visibilityState === "visible"
-    )
-      slow++;
+    if (!active || !rig || document.hidden) return;
+    const cinema = atTitle || finale,
+      elapsed = now - last;
+    if (!cinema && settings.motion && now - startTime < 1320) redraw();
+    const playing = settings.motion && now < poseEnd;
     if (
       !dirty &&
-      (!moving || (slow > 3 && now - fxStart > 1200 && motionStart < 0))
+      (!settings.motion || elapsed < (playing ? 12 : low ? 31 : 15))
     )
       return;
-    dirty = false;
+    if (last && settings.motion && elapsed < 2500) {
+      recentMs = 0.9 * recentMs + 0.1 * elapsed;
+      samples = recentMs > 45 ? samples + 1 : 0;
+      cool = recentMs < 36 ? cool + 1 : 0;
+      if ((samples >= 10 && !low) || (cool > 100 && low)) {
+        low = !low;
+        samples = cool = 0;
+        skin = low ? 0.84 : 1;
+        resize();
+      }
+    }
     last = now;
-    if (motionStart > 0) {
-      const t = clamp((now - motionStart) / 440, 0, 1),
-        move = 1 - t * t * (3 - 2 * t);
-      const mat = new T.Matrix4();
-      for (let mesh of actors.children)
-        if (mesh.userData.motion) {
-          for (let { index, mat: original, delta } of mesh.userData.motion) {
-            mat.copy(original);
-            mat.elements[12] += move * delta[0];
-            mat.elements[14] += move * delta[1];
-            mat.elements[13] += Math.abs(Math.sin(t * Math.PI * 3)) * 0.074;
-            mesh.setMatrixAt(index, mat);
-          }
-          mesh.instanceMatrix.needsUpdate = true;
-        }
-      sun.shadow.needsUpdate = true;
-      if (t === 1) motionStart = -9999;
-    }
-    if (moving && wind) {
-      const v = wind.geometry.attributes.position;
-      for (let i = 0; i < v.count; i++)
-        v.setY(
-          i,
-          6 -
-            ((i * 1.13 + now * (map.weather === "rain" ? 0.007 : 0.00075)) % 6),
-        );
-      v.needsUpdate = true;
-      wind.position.x = Math.sin(now * 0.00061);
-      if (water) {
-        water.position.y = Math.sin(now * 0.0017) * 0.022;
-        if (water.material.normalMap)
-          water.material.normalMap.offset.set(
-            (now * 0.000015) % 1,
-            (now * 0.000009) % 1,
-          );
-        if (water.material.roughnessMap)
-          water.material.roughnessMap.offset.copy(
-            water.material.normalMap.offset,
-          );
-      }
-    }
-    if (fxCloud) {
-      const tick = Math.floor((now - fxStart) * 0.03);
-      fxCloud.visible = settings.motion && tick >= 0 && tick < 30;
-      if (fxCloud.visible) {
-        fxCloud.material.opacity = 1 - tick / 30;
-        const attr = fxCloud.geometry.attributes.position;
-        frames[tick].particles.forEach(({ position: [x, y, z] }, i) =>
-          attr.setXYZ(i, x + fxPos[0], y + 0.54, z + fxPos[1]),
-        );
-        attr.needsUpdate = true;
-        fxCloud.frustumCulled = false;
-      }
-    }
+    dirty = false;
+    pageant.visible = cinema;
+    actors.visible = formations.visible = !cinema;
+    labels.hidden = cinema;
+    if (cinema)
+      frameCamera(film, w / h, settings.motion ? now * 0.001 : 0, finale);
+    scene.fog.near = cinema ? 5 : 27;
+    scene.fog.far = cinema
+      ? rig.fog > 0.01
+        ? 32
+        : 45
+      : rig.fog > 0.01
+        ? 48
+        : 65;
     if (settings.motion) {
-      armies?.update(now);
-      city?.update(now);
+      if (cinema) guard?.update(now);
+      else armies?.update(now);
+      if (!low || playing || now - settle > 115) {
+        settle = now;
+        city?.update(now);
+        particles.update(now, low);
+        if (clouds) clouds.rotation.y = Math.sin(now * 0.00012) * 0.14;
+        if (wind) {
+          const v = wind.geometry.attributes.position;
+          for (let i = 0; i < v.count; i++)
+            v.setY(
+              i,
+              6 -
+                ((i * 1.13 + now * (map.weather === "rain" ? 0.007 : 0.00075)) %
+                  6),
+            );
+          v.needsUpdate = true;
+          wind.position.x = Math.sin(now * 0.00061);
+        }
+        if (water && !battle) {
+          water.position.y = Math.sin(now * 0.0017) * 0.017;
+          water.material.userData.flow?.value.set(
+            now * 0.000017,
+            now * 0.000011,
+          );
+        }
+      }
+      if (playing || (!low && now - shadowAt > 170)) {
+        shadowAt = now;
+        sun.shadow.needsUpdate = true;
+      }
     }
-    renderer.render(scene, view);
+    renderer.render(scene, cinema ? film : view);
     metrics = {
       calls: renderer.info.render.drawCalls,
       triangles: renderer.info.render.triangles,
+      variants: city?.count,
+      instances: city?.parts,
+      frameMs: settings.motion ? +recentMs.toFixed(1) : null,
+      limited: low,
+      particles: particles.count(),
+      detailTier,
+      screen: cinema ? "film" : battle ? "battle" : "map",
     };
   }
   canvas.addEventListener("pointerdown", (e) => {
@@ -700,7 +820,12 @@ export async function createVista(engine, docs, holder, select, settings) {
   resize();
   raf = requestAnimationFrame(animate);
   return {
-    title() {},
+    title(on) {
+      atTitle = on;
+      startTime = on ? -9999 : performance.now();
+      sun.shadow.needsUpdate = true;
+      dirty = true;
+    },
     show,
     resize,
     focus,
