@@ -134,6 +134,7 @@ export async function createVista(
     currentFormation = null,
     scenery = [],
     detailTier = 1,
+    roster = [],
     filmToken = "";
   const film = new T.PerspectiveCamera(38, 1, 0.05, 105),
     pageant = new T.Group(),
@@ -724,19 +725,27 @@ export async function createVista(
       armyTag = keyTag;
       deploy(things);
     }
-    if (filmToken !== map.id + "/" + finale) {
-      filmToken = map.id + "/" + finale;
-      clear(pageant);
+    roster = s.roster;
+    stageFilm();
+    redraw();
+  }
+  function stageFilm() {
+    if (!rig || !map || !models) return;
+    const token = atTitle || finale ? map.id + "/" + finale : "";
+    if (token === filmToken) return;
+    filmToken = token;
+    clear(pageant);
+    guard = null;
+    if (token) {
       guard = populate(
         pageant,
         models,
-        overlook(pageant, rig, surface, finale, s.roster),
+        overlook(pageant, rig, surface, finale, roster),
         surface,
         rig,
         { region: map.id, pen: filmPen, hero: true, quality: 2, book },
       );
     }
-    redraw();
   }
   function unitsFor(board, clips) {
     const units = [];
@@ -926,6 +935,7 @@ export async function createVista(
   return {
     title(on) {
       atTitle = on;
+      stageFilm();
       labels.hidden = on;
       startTime = on ? -9999 : performance.now();
       sun.shadow.needsUpdate = true;

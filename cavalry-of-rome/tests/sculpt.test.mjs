@@ -102,6 +102,20 @@ test("the animated paint and its hull share placement and never accumulate drift
   for (let i = 0; i < group.children.length; i += 2) {
     const paint = group.children[i],
       outline = group.children[i + 1];
+    assert.equal(paint.geometry.index, outline.geometry.index);
+    assert.equal(
+      paint.geometry.attributes.inkWidth,
+      outline.geometry.attributes.inkWidth,
+    );
+    assert.deepEqual(Object.keys(outline.geometry.attributes).sort(), [
+      "inkWidth",
+      "normal",
+      "position",
+    ]);
+    assert.notEqual(
+      paint.geometry.attributes.normal,
+      outline.geometry.attributes.normal,
+    );
     assert.equal(paint.instanceMatrix, outline.instanceMatrix);
     assert.equal(
       paint.geometry.attributes.position,

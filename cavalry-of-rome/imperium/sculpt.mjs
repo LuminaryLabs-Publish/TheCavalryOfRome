@@ -131,7 +131,6 @@ function prepare(record, parts, actor, hero) {
 function bindPose(mesh, hull, actor) {
   const { position, normal } = mesh.geometry.attributes;
   const edge = hull.geometry.attributes.normal;
-  hull.geometry.setAttribute("position", position);
   const buffers = [position, normal, edge].map((a, i) => {
     a.setUsage(T.DynamicDrawUsage);
     return {
@@ -192,7 +191,9 @@ export function sculptedGroup(
         ? quality
         : farTree && tiny && quality < 2
           ? 0
-          : quality === 2 && a.scale < (farTree ? 0.355 : 0.45)
+          : quality === 2 &&
+              (a.scale < (farTree ? 0.355 : 0.45) ||
+                (options.battlefield && Math.hypot(a.x, a.z) > 8.16))
             ? 1
             : quality);
     const tier =

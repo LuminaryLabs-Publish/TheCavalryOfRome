@@ -193,23 +193,45 @@ export function pigment(opts) {
 // Keep the original instance transforms. The normal is transformed by the
 // provider's inverse-scale correction before projection into screen pixels.
 export function inkHull(mesh, pen) {
-  const geo = mesh.geometry.clone(),
-    p = geo.attributes.position,
-    n = geo.attributes.normal;
-  const accumulated = new Map(),
-    keys = [];
+  // Only the welded normals differ. Sharing the other three streams avoids
+  // duplicating UVs, paint and surface responses during a detail change.
+  const source = mesh.geometry,
+    geo = new T.BufferGeometry();
+  const { position: p, normal, inkWidth } = source.attributes;
+  const n = normal.clone();
+  geo.setIndex(source.index);
+  geo.setAttribute("position", p);
+  geo.setAttribute("normal", n);
+  geo.setAttribute("inkWidth", inkWidth);
+  // A compact numeric key fits the quantized local coordinates exactly.
+  // Each coordinate lies within +/-4 game units at 8192 steps per unit.
+  const first = new Map(),
+    weld = new Uint32Array(p.count);
+  const sums = new Float32Array(n.array.length);
   for (let i = 0; i < p.count; i++) {
-    const k = [p.getX(i), p.getY(i), p.getZ(i)]
-      .map((v) => Math.round(1e4 * v))
-      .join(",");
-    keys.push(k);
-    const s = accumulated.get(k) ?? new T.Vector3();
-    s.add(new T.Vector3().fromBufferAttribute(n, i));
-    accumulated.set(k, s);
+    const key =
+      Math.round(p.getX(i) * 8192) +
+      65536 *
+        (Math.round(p.getY(i) * 8192) + 65536 * Math.round(p.getZ(i) * 8192));
+    let offset = first.get(key);
+    if (offset === undefined) {
+      offset = i * 3;
+      first.set(key, offset);
+    }
+    sums[offset] += n.getX(i);
+    sums[offset + 1] += n.getY(i);
+    sums[offset + 2] += n.getZ(i);
+    weld[i] = offset;
+  }
+  for (const i of first.values()) {
+    const length = Math.hypot(sums[i], sums[i + 1], sums[i + 2]) || 1;
+    sums[i] /= length;
+    sums[i + 1] /= length;
+    sums[i + 2] /= length;
   }
   for (let i = 0; i < p.count; i++) {
-    const v = accumulated.get(keys[i]).normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
+    const j = weld[i];
+    n.setXYZ(i, sums[j], sums[j + 1], sums[j + 2]);
   }
   const m = new T.MeshBasicNodeMaterial({
     color: 0x281c23,
