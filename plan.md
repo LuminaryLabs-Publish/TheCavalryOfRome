@@ -1,12 +1,33 @@
 # The Cavalry of Rome • Production plan
 
+## Commander revision • production order
+
+Baseline e8e98ed passed 110 tests but counted movement cost as distance. Restore the low approach and the commander’s view from GAMEPLAN.md, retain legal campaign orders and restore stored games. Keep the public static host and its existing workflows. Start with the road to Tibur. Expand only the shared systems through all twelve theaters. See [the review](REVIEW.md) for evidence and limitations.
+
+| Step | Deliverable | Exit check |
+| --- | --- | --- |
+| 1 | One linear-light ramp with seven derivative-filtered crossings, independent fill, rim and highlight | Both backends draw the same graph. Validate the material and packed noise channels. |
+| 2 | Smooth hull normals, shared pose, screen scale, depth testing and no ink on transparent effects | Test fixed views, camera extremes and pose changes. |
+| 3 | 32 settlements, 24 formations, six standards and 21 landscape variants | Inspect silhouettes, tiers, contacts and deterministic identity across moves. |
+| 4 | Opening lookout, biome relief, roads, shore, far hills and sky | Inspect each map, battle, zoom and portrait framing. |
+| 5 | Flag-based commands, support drawer, charge forecast, hand, journal and keyboard navigation | Resolve label collisions and return focus after commands. |
+| 6 | Accepted order paths, mounted and foot gaits, strikes, counters, retreat, rally, raised standards, sails and wind | Timing and reduced motion must leave game state untouched. |
+| 7 | Concurrent weather, world and combat effects | Bound the pool, keep late impacts visible and dispatch sound once. |
+| 8 | Score, effects, ambience and night controls | Decode local files in the browser, check credits and stop sound while hidden. |
+| 9 | Twelve unique roads, commanders and secondary orders | Complete both difficulties and all 120 conquests using legal actions. |
+| 10 | Start, saved return, failure, retry, chapter legacy, triumph, chronicle, replay and credits | Use real battle checkpoints from the opening and final theater. |
+| 11 | Persistent tactical overlays, terrain detail and recoverable performance tiers | Compare draw submissions and test slow-frame behavior. Reserve hardware budgets for device testing. |
+| 12 | Five correction cycles, three regression runs and GitHub Pages | Match the tree and bundles, preserve the workflows and verify publication. |
+
+For a rollback, restore the audited entry and its compatible modules together from e8e98ed with a new forward commit. Export saves first. Preserve the current branch history and workflow files.
+
 ## Player promise and scope
 
 Read a defended road from above, commit the cavalry, see who survives, then use that ground to change the next battle. The setting is a fictional campaign inspired by Roman geography. The initial test is whether an unfamiliar commander can see an open route and commit an army without consulting documentation.
 
 Work only in the sandbox and ship to LuminaryLabs-Publish/TheCavalryOfRome on main. Leave both workflow files and the archived snapshot intact. The existing Pages job tests and publishes cavalry-of-rome. Use fast-forward commits. Restore the previous entry point from 5d50d345 if the campaign fails to boot. Keep independent multiplayer reachable and its server contract intact. No external match hosting is part of this repository deployment.
 
-## Audit and changes
+## Historical foundation
 
 At 5d50d345 the strategic host uses a local runtime imitation and remote Three imports, a test-speed march and a tactical iframe. Its README opens with outdated lane controls. The campaign lacks a multi-theater arc, resilient saves and a final victory. Terrain, existing miniature models, troop identity, AI, doctrine economy, validated battle results and multiplayer are valuable prior work. The 96 existing tests pass. Keep those suites and the legacy host as a rollback path.
 

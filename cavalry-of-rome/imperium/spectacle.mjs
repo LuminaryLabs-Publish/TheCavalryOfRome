@@ -105,9 +105,14 @@ export async function effects(engine, doc, group, settings, sound) {
     let n = 0,
       k = 0;
     for (const e of pool) {
-      const { name, x, y, z, at, source, ms, to, angle } = e,
-        t = (now - at) / ms;
+      const { name, x, y, z, at, source, ms, to, angle } = e;
+      let t = (now - at) / ms;
       if (t < 0) continue;
+      // A delayed first submission may miss an entire impact. Present a
+      // representative sample once, without changing orders or replaying cues.
+      if (!e.sampled && t > 0.84 && name !== "smoke" && name !== "wake")
+        t = 0.43;
+      e.sampled = true;
       if (e.voice) {
         sound?.play(e.voice, x / 8);
         e.voice = null;

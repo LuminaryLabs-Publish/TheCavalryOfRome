@@ -142,6 +142,7 @@ export async function createVista(
     cool = 0,
     settle = 0,
     poseEnd = 0,
+    pendingPose = 0,
     shadowAt = 0,
     skin = 1;
   let canvas = document.createElement("canvas");
@@ -190,7 +191,8 @@ export async function createVista(
   const atelier = engine.n.sequence.prepare(docs.atelier),
     layout = engine.n.sequence.prepare(docs.scenery),
     particles = await effects(engine, docs.effects, fx, settings, sound);
-  let metrics = {},
+  let peakParticles = 0,
+    metrics = {},
     zoom = 1,
     pan = [0, 0],
     basis = 0,
@@ -313,6 +315,7 @@ export async function createVista(
       armies?.update(1e12);
       guard?.update(0);
       poseEnd = 0;
+      pendingPose = 0;
     }
     detailCheck();
     sun.shadow.needsUpdate = true;
@@ -543,6 +546,7 @@ export async function createVista(
           hero: true,
         });
         poseEnd = end;
+        pendingPose = first;
         dirty = true;
         await new Promise((done) =>
           setTimeout(done, Math.max(0, end - performance.now())),
@@ -555,7 +559,9 @@ export async function createVista(
       zoom = 1;
       pan = [0, 0];
       lastBattle = null;
+      pendingPose = 0;
       armyTag = "";
+      peakParticles = 0;
       await build();
       startTime = performance.now();
       resize();
@@ -576,7 +582,15 @@ export async function createVista(
           particles.burst,
         )
       : new Map();
-    if (clips.size) poseEnd = now + 1550;
+    if (clips.size) {
+      poseEnd =
+        now +
+        Math.max(
+          1550,
+          ...[...clips.values()].flat().map((c) => c.at + c.ms - now),
+        );
+      pendingPose = now;
+    }
     if (!battle) {
       for (let p of map.sites) {
         let mode = route(s, p.i),
@@ -600,6 +614,7 @@ export async function createVista(
             "standard",
           );
           poseEnd = now + 1450;
+          pendingPose = now;
         }
         things.push({
           key: p.i,
@@ -774,7 +789,15 @@ export async function createVista(
     if (clouds) clouds.visible = cinema;
     if (settings.motion) {
       if (cinema) guard?.update(now);
-      else armies?.update(now);
+      else {
+        // If shader compilation stalled, keep the first readable pose.
+        // Subsequent frames remain in wall time so the turn never waits.
+        const pose = pendingPose
+          ? Math.min(now, pendingPose + (settings.fast ? 105 : 210))
+          : now;
+        armies?.update(pose);
+        pendingPose = 0;
+      }
       if (!low || playing || now - settle > 115) {
         settle = now;
         city?.update(now);
@@ -805,6 +828,7 @@ export async function createVista(
         sun.shadow.needsUpdate = true;
       }
     }
+    peakParticles = Math.max(peakParticles, particles.count());
     const submitted = performance.now();
     renderer.render(scene, cinema ? film : view);
     metrics = {
@@ -818,6 +842,7 @@ export async function createVista(
       frameMs: settings.motion ? +recentMs.toFixed(1) : null,
       limited: low,
       particles: particles.count(),
+      peakParticles,
       detailTier,
       screen: cinema ? "film" : battle ? "battle" : "map",
     };
@@ -868,6 +893,10 @@ export async function createVista(
   );
   document.addEventListener("visibilitychange", () => {
     last = 0;
+    if (document.hidden) {
+      particles.reset(scenery);
+      pendingPose = 0;
+    }
     dirty = true;
   });
   resize();

@@ -158,7 +158,7 @@ export function overlook(group, rig, paint, finale, roster) {
     const d = Math.hypot(0.7 * x, z);
     const noise = Math.sin(x * 2.5 + z * 7) * Math.cos(z * 4.23 - x * 7);
     return [
-      y + Math.min(0, 1.68 - d) * 1.14 + noise * 0.025,
+      y + Math.min(0, (finale ? 4.55 : 1.68) - d) * 1.14 + noise * 0.025,
       new T.Color("#997643").lerp(new T.Color("#d7b05d"), 0.55 + 0.37 * noise),
     ];
   });
@@ -180,13 +180,14 @@ export function overlook(group, rig, paint, finale, roster) {
     ["rock", -0.69, 0.83, 0.22, 0.2, 2],
   ];
   if (finale) {
-    result.push(["city", 0, -1.53, 1.92, 0, 0]);
+    result.splice(2, 3);
+    result.push(["city", -0.44, -2.69, 1.65, 0, 0]);
     for (const [i, u] of roster.entries())
       result.push([
         "attacker" + u.type,
-        i % 2 ? 1.72 + i * 0.23 : -1.4 - i * 0.27,
-        -0.34,
-        0.66,
+        i % 2 ? 1.58 + i * 0.185 : -0.99 - i * 0.185,
+        -0.07 - (i % 4) * 0.21,
+        0.56,
         0,
         i % 4,
       ]);
@@ -205,7 +206,7 @@ export function frameCamera(camera, aspect, sec, finale) {
   camera.aspect = aspect;
   camera.fov = finale ? 44 : 41.5;
   const swing = 0.38 * Math.sin(sec * 0.28);
-  const shift = aspect > 1.13 ? (finale ? -0.58 : -0.69) * aspect : 0;
+  const shift = aspect > 1.13 ? (finale ? -0.867 : -0.69) * aspect : 0;
   const r = finale ? 5.82 : 4.6;
   camera.position.set(
     shift + swing,

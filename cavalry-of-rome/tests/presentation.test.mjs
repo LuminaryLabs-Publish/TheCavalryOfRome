@@ -160,9 +160,16 @@ test("all simultaneous Nexus effect presets are bounded, age independently and u
   assert.equal(pool.count(), 136);
   pool.update(4100, true);
   assert.equal(pool.count(), 0);
+  const voicesBefore = voices.length;
+  pool.burst("sparks", 0, 0.1, 0, 4100, "impact");
+  pool.update(5200, true);
+  assert.ok(pool.count() > 0);
+  pool.update(5230, true);
+  assert.equal(pool.count(), 0);
+  assert.equal(voices.length, voicesBefore + 1);
   settings.motion = false;
-  pool.burst("sparks", 0, 0, 0, 4150, "clash");
-  pool.update(4175, false);
+  pool.burst("sparks", 0, 0, 0, 5250, "clash");
+  pool.update(5275, false);
   assert.equal(pool.count(), 0);
   assert.equal(voices.at(-1), "clash");
 });

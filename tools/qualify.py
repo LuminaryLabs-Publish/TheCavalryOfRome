@@ -65,8 +65,8 @@ def qualify(driver, mode, suites):
                 page.screenshot(path=Path(os.environ["CAPTURE"]) / (mode+"-"+name+".jpg"))
             print(name, stats, flush=True)
 
-        if "journeys" in suites:
-            for key in ["tibur-ready", "tibur-final", "rome-final"]:
+        if {"journeys","charge","ending"} & set(suites):
+            for key in (["tibur-ready"] if "charge" in suites else ["rome-final"] if "ending" in suites else ["tibur-ready", "tibur-final", "rome-final"]):
                 page = open_fixture(key, key == "tibur-ready", 826, 589)
                 check(page, key, "battle")
                 if key == "tibur-ready":
@@ -94,7 +94,9 @@ def qualify(driver, mode, suites):
                     page.wait_for_function("GameHost.getState().session.battle.events.some(e=>e.type==='unit-attacked'&&e.charge)")
                     page.wait_for_timeout(830)
                     check(page,"charged","battle")
-                    print("peak live particles",page.evaluate("Math.max(...samples.map(s=>s.particles))"),flush=True)
+                    peak = page.evaluate("GameHost.stats().peakParticles")
+                    print("peak live particles", peak, flush=True)
+                    assert peak > 0
                 else:
                     page.wait_for_function("GameHost.getState().report?.win")
                     page.locator('[data-ui=ack]').click()
@@ -108,6 +110,8 @@ def qualify(driver, mode, suites):
                     else:
                         check(page,"triumph","film")
                         assert page.evaluate("GameHost.getState().phase") == "victory"
+                        assert page.locator(".arch .pennant").count() == 12
+                        assert page.locator(".arch").evaluate("el=>el.scrollWidth <= el.clientWidth+1")
                         page.locator('dialog [data-ui=credits]').click()
                         page.locator('.credits').wait_for()
                         page.locator('dialog [data-ui=close]').click()
@@ -129,6 +133,7 @@ def qualify(driver, mode, suites):
                   buttons.filter((b,i)=> buttons.slice(i+1).some(a=>a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1)).length]
                 }""")
                 print("label clipping and collisions", layout, flush=True)
+                assert layout == [0,0], (key, layout)
                 page.locator('[data-ui=march]').click()
                 page.wait_for_selector('.squad')
                 check(page,"field-%02d"%i,"battle")
