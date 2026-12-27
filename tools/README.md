@@ -25,3 +25,9 @@ Browser checks use Python Playwright with an installed Chromium. Set CHROMIUM to
 The checkpoint generator in fixtures.mjs plays the game through its public commands. It validates every state by writing and reading a save before Chromium uses it. The journeys check exercises a two-hex charge, a capture with reload, the last battle of Latium, credits and title. Use charge or ending to isolate a single sequence. The regions check loads one legal map per theater, measures province labels, then marches into each corresponding battle. Keep test states outside the deployed folder.
 
 GameHost.stats() reports counts and submission time for the last rendered frame. frameMs is a smoothed software interval with outlier clipping. It is null with motion disabled. submitMs covers CPU submission only. No GPU timer or device certification is implied.
+
+## Blender checks
+
+[Rebuild the gallery or re-export the master](../art/README.md). The browser loads the three archives from the same origin. Run `python tools/zoom_check.py` for close views of the Sabine Road and Tibur, a return to normal detail, and a deliberately interrupted download in a second browser context. Set CAPTURE for optional screenshots. The test checks the actual canvas resolution and submitted triangles in addition to the active detail setting. The regions and journeys runs also check for all three mesh archives. The scene counters report available models in each archive. The instance count records placements when Blender geometry is active and counts component meshes in the primitive fallback.
+
+On a shared software renderer, run each browser suite separately. To repeat selected theaters, set THEATERS to a comma-separated list of one-based chapter numbers for the regions test. For example, `THEATERS=9,10,11,12 python tools/qualify.py webgpu regions` checks the last four maps and their first engagements.

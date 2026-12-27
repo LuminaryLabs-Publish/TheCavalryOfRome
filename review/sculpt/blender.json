@@ -1,0 +1,190 @@
+{
+  "blender": "4.3.2",
+  "kitVersion": "0.0.13",
+  "labsTree": "44b486eb77a671357a2c8ca86e2bcef272bd212e",
+  "nexus": "ca2a2584b3d173b245a11101ecf7abd0c8fd968b",
+  "source": {
+    "path": "art/Miniatures.blend",
+    "bytes": 4769628,
+    "sha256": "61e71dddcc40ecb42801b9aff467d4579e4727417bf258760e6d86f6b1c3d401"
+  },
+  "models": 83,
+  "meshes": 279,
+  "stages": {
+    "design": "verified",
+    "method": "verified",
+    "construction": "verified",
+    "visual": "verified",
+    "delivery": "verified"
+  },
+  "nativeReview": [
+    {
+      "stage": "proof",
+      "operations": [
+        {
+          "action": "file.open",
+          "status": "ok"
+        },
+        {
+          "action": "file.save",
+          "status": "ok"
+        },
+        {
+          "action": "render.views",
+          "status": "ok"
+        },
+        {
+          "action": "scene.inspect",
+          "status": "ok"
+        },
+        {
+          "action": "export.glb",
+          "status": "ok"
+        }
+      ],
+      "originalArtifacts": [
+        {
+          "kind": "blend",
+          "filename": "review.blend",
+          "sha256": "2be0b81932dae5e41f25b43014e02c097d3529c38e033210259f590d34e7a508"
+        },
+        {
+          "kind": "render",
+          "filename": "lancer.png",
+          "sha256": "2124b5cfd172b1edb1e6b2684cd20a872f06a7cc0e4ca8fd3d3eb4d82394449a",
+          "scene_sha256": "2be0b81932dae5e41f25b43014e02c097d3529c38e033210259f590d34e7a508",
+          "samples": 10,
+          "view": "lancer",
+          "render_engine": "CYCLES"
+        },
+        {
+          "kind": "render",
+          "filename": "side.png",
+          "sha256": "8952aa43e03309a74bdc042998cabd87bd0f48075586c04a79ada37d443a9138",
+          "scene_sha256": "2be0b81932dae5e41f25b43014e02c097d3529c38e033210259f590d34e7a508",
+          "samples": 10,
+          "view": "side",
+          "render_engine": "CYCLES"
+        },
+        {
+          "kind": "glb",
+          "filename": "lancer.glb",
+          "sha256": "e18d3f6d41ef4d5ed81a98cc527623da97c2fbc4ae727c8d3a97807cf264bda2"
+        }
+      ]
+    },
+    {
+      "stage": "sheet",
+      "operations": [
+        {
+          "action": "file.open",
+          "status": "ok"
+        },
+        {
+          "action": "file.save",
+          "status": "ok"
+        },
+        {
+          "action": "render.views",
+          "status": "ok"
+        },
+        {
+          "action": "scene.inspect",
+          "status": "ok"
+        }
+      ],
+      "originalArtifacts": [
+        {
+          "kind": "blend",
+          "filename": "review.blend",
+          "sha256": "9a71d6a4b0bb92f8cb2dfc45761cbb74541cc4610ce30d9e91be4f27be197ddb"
+        },
+        {
+          "kind": "render",
+          "filename": "gallery.png",
+          "sha256": "7268de9dfd31e1155d1351b361a04fefcaa5b87d73e9c9bc34ef40046d835acf",
+          "scene_sha256": "9a71d6a4b0bb92f8cb2dfc45761cbb74541cc4610ce30d9e91be4f27be197ddb",
+          "samples": 4,
+          "view": "gallery",
+          "render_engine": "CYCLES"
+        },
+        {
+          "kind": "render",
+          "filename": "groves.png",
+          "sha256": "9e4bf5cfba26f587d93141cd81150629301127fd4708d5ef7109a6a31fd68f05",
+          "scene_sha256": "9a71d6a4b0bb92f8cb2dfc45761cbb74541cc4610ce30d9e91be4f27be197ddb",
+          "samples": 4,
+          "view": "groves",
+          "render_engine": "CYCLES"
+        }
+      ]
+    },
+    {
+      "stage": "study",
+      "operations": [
+        {
+          "action": "file.open",
+          "status": "ok"
+        },
+        {
+          "action": "file.save",
+          "status": "ok"
+        },
+        {
+          "action": "render.views",
+          "status": "ok"
+        }
+      ],
+      "originalArtifacts": [
+        {
+          "kind": "blend",
+          "filename": "review.blend",
+          "sha256": "dd09ca22561f46a9439da8491df4c78db8506a721e8b21b8a9d80f2f21278068"
+        },
+        {
+          "kind": "render",
+          "filename": "trees.png",
+          "sha256": "810e99b9c185ab4823bf7fd3690513af9cf6bb778f98b23edb78bf352223829c",
+          "scene_sha256": "dd09ca22561f46a9439da8491df4c78db8506a721e8b21b8a9d80f2f21278068",
+          "samples": 12,
+          "view": "row",
+          "render_engine": "CYCLES"
+        }
+      ]
+    }
+  ],
+  "runtime": [
+    {
+      "path": "cavalry-of-rome/imperium/meshes/hero.nmb",
+      "bytes": 4314265,
+      "sha256": "0b31459ea69c5f90c711ddb9a83607e2b3132f229c19441f8e429610fc809149",
+      "models": 83,
+      "vertices": 442129,
+      "triangles": 527270,
+      "nativeRepackIdentical": true
+    },
+    {
+      "path": "cavalry-of-rome/imperium/meshes/play.nmb",
+      "bytes": 761212,
+      "sha256": "bf735aa57e9f06d7bf48865f52ccb88ba2164d341e6b04977959c4dfa578d11f",
+      "models": 83,
+      "vertices": 104388,
+      "triangles": 104908
+    },
+    {
+      "path": "cavalry-of-rome/imperium/meshes/far.nmb",
+      "bytes": 11431,
+      "sha256": "ace249f25eb2ed8383919f8ceb19e3f6555bd47073594e52664ebc3249a0c05a",
+      "models": 9,
+      "vertices": 1092,
+      "triangles": 1398
+    }
+  ],
+  "lancerRoundTrip": {
+    "path": "art/WingLancer.glb",
+    "bytes": 544880,
+    "sha256": "e18d3f6d41ef4d5ed81a98cc527623da97c2fbc4ae727c8d3a97807cf264bda2",
+    "objects": 11,
+    "triangles": 25868
+  }
+}

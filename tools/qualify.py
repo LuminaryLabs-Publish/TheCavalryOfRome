@@ -120,7 +120,11 @@ def qualify(driver, mode, suites):
                         page.locator('#title [data-ui=continue]').wait_for()
                 page.close()
         if "regions" in suites:
-            for i in range(1,13):
+            selected = os.environ.get("THEATERS")
+            regions = list(map(int, selected.split(","))) if selected else list(range(1,13))
+            if not regions or any(i < 1 or i > 12 for i in regions):
+                raise ValueError("THEATERS must contain chapter numbers between 1 and 12")
+            for i in regions:
                 key = "map-%02d" % i
                 width,height = [(390,844),(884,512),(760,580),(1050,460)][(i-1)%4]
                 page = open_fixture(key,False,width,height)

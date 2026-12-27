@@ -8,8 +8,8 @@ The campaign owns a single order stream. The installed campaign service rejects 
 | --- | --- | --- |
 | actor | Identified formations with strength, action state, morale and persistent casualties in the game kit | Hinge-based rider, gait, equipment and rout animation are live. Native actor bindings and full skeletal blending remain open |
 | agent | Shared legal action policy for adaptive opposition and delegated orders | Full native agent orchestration and human difficulty testing |
-| asset | 83 registered miniatures in 23 families, three levels of part detail, packed 1K and 2K textures and 20 local audio clips | Independent close-range art review and hardware texture budgets |
-| authoring | Five editable .nexus sources and JavaScript operations | Native assembly workbench, per-model independent art review |
+| asset | 83 registered miniatures in 23 families, 175 Blender exports across three detail tiers, packed 1K and 2K textures and 20 local audio clips | Independent close-range art review and hardware texture budgets |
+| authoring | Five editable .nexus sources, JavaScript operations, Blender scene and procedural modeling sources | Native assembly workbench, per-model independent art review |
 | build | Pinned browser bundles and existing Pages packaging | Native engine build target qualification |
 | camel | No Camel source in this web game | No Camel runtime exercised |
 | camera | Perspective opening and triumph, orthographic approach, drag, wheel, fit, return to selection and reduced motion | Physical touch and ultrawide testing |
@@ -20,15 +20,15 @@ The campaign owns a single order stream. The installed campaign service rejects 
 | host | Static browser host, local dependency modules | Native host lifecycle testing |
 | inference | Existing opponent model and portable JS policy evaluation | No native inference service or external weights loaded |
 | interaction | Installed orders service, keyboard, touch and pointer controls | Screen reader and hardware controller qualification |
-| lighting | Native lighting descriptors for weather-specific sun, sky and rim lighting. Provider shadows and fog | Dynamic atmosphere, volumetrics and night lighting |
+| lighting | Native lighting descriptors for weather-specific sun, sky and rim lighting. Provider shadows and animated layered fog | Volumetric scattering and night lighting |
 | material | Native eight-band metadata. TSL provider implements filtered thresholds, UV or world grain, surface response and shared animation transforms for ink | Independent image stability studies during continuous camera motion |
 | mcp | No MCP endpoint in the deployed browser | No native MCP integration |
 | network | Existing separate invitation-based multiplayer host and tests | Public persistent match server and two-client production verification |
-| object | Sequence generates bounded models and placements. Native object registry checks descriptors and supplies all 83 variants | Per-model interchange and LOD references |
+| object | Sequence generates bounded models and placements. Native object registry checks descriptors and supplies all 83 variants | GLB interchange only verified for the wing lancer |
 | physics | Hex movement constraints, occlusion, obstacles, particle acceleration | No native rigid-body or mounted collision solver |
 | policy | Legal-order validation, supply, stance, route and chapter gates | Native policy service and player balance panel |
 | presentation | Installed presentation service, pennant orders, credits, Web Audio crossfades, independent mix and night compression | Localization, audio mastering and independent usability review |
-| render | Native terrain and instance geometry with a Three.js WebGPU or WebGL2 provider and simplified fallback | Native Nexus render pipeline, shadow quality, post-processing and hardware budgets |
+| render | Nexus terrain and instance data plus animated Blender surfaces with a Three.js WebGPU or WebGL2 provider and simplified fallback | Native Nexus render pipeline, shadow quality, post-processing and hardware budgets |
 | runtime | Native createEngine, tick, service installation and Sequence prepare/run | Exact branch pinned. No independent stable 0.0.7 release claimed |
 | simulation | Native sampleParticles, product combat, economy, AI turn resolution and progression | Native campaign economy migration and long-run balance |
 | spatial | Native vector and interpolation math, axial board and terrain projection | Native spatial queries and fine intersection checks |
