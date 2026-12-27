@@ -6,7 +6,7 @@ const V=(x,y,z)=>new T.Vector3(x,y,z)
 const C=color=>new T.Color(color)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 function reliefGeometry(g){
- const n=g.battle?88:176,geo=new T.PlaneGeometry(34,29,n,n)
+ const n=g.battle?72:160,geo=new T.PlaneGeometry(34,29,n,n)
  geo.rotateX(-Math.PI/2)
  const v=geo.attributes.position,colors=[]
  const pal=g.palette.map(C)
@@ -31,7 +31,7 @@ function addMesh(parent,geo,material){
 }
 const standard=opts=>new T.MeshStandardMaterial({roughness:.88,...opts})
 function ocean(group){
- const geo=new T.PlaneGeometry(44,34,132,128)
+ const geo=new T.PlaneGeometry(44,34,110,98)
  geo.rotateX(-Math.PI/2)
  const v=geo.attributes.position,c=[]
  for(let j=0;j<v.count;j++){
@@ -56,7 +56,7 @@ function clear(group){
  for(let o of objects)o.dispose()
 }
 function populate(group,models,placements){
- const geometries={box:()=>new T.BoxGeometry(),pole:()=>new T.CylinderGeometry(.5,.5,1,10),ball:()=>new T.SphereGeometry(.5,10,7),stone:()=>new T.IcosahedronGeometry(.5,0),spire:()=>new T.ConeGeometry(.5,1,9)}
+ const geometries={box:()=>new T.BoxGeometry(),pole:()=>new T.CylinderGeometry(.5,.5,1,7),ball:()=>new T.SphereGeometry(.5,8,5),stone:()=>new T.IcosahedronGeometry(.5,0),spire:()=>new T.ConeGeometry(.5,1,7)}
  const batches=new Map(),base=new T.Object3D(),part=new T.Object3D()
  for(let a of placements){
  base.position.set(a.x,a.y,a.z);base.rotation.y=a.yaw??0;base.scale.setScalar(a.scale);base.updateMatrix()
@@ -81,12 +81,12 @@ export async function createVista(engine,docs,holder,select,settings){
  holder.prepend(canvas)
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
- renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.17
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03
  renderer.outputColorSpace=T.SRGBColorSpace
  const ground=new T.Group(),actors=new T.Group(),weather=new T.Group(),fx=new T.Group()
  scene.add(ground,actors,weather,fx)
  const sun=new T.DirectionalLight(0xffe2af,3.3)
- sun.position.set(-8,12,5);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)
+ sun.position.set(-8,12,5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true
  Object.assign(sun.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:39});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.0006;sun.shadow.normalBias=.022
  const sky=new T.HemisphereLight(0xfff6e2,0x8895ab,1.74)
@@ -94,7 +94,7 @@ export async function createVista(engine,docs,holder,select,settings){
  const atelier=engine.n.sequence.prepare(docs.atelier),layout=engine.n.sequence.prepare(docs.scenery),impacts=engine.n.sequence.prepare(docs.effects)
  const emit=(id,velocity,acceleration,count)=>impacts.run({definition:{id,emitters:[{id,count,lifetimeTicks:31,velocity,acceleration,drag:.025}]}})
  const {frames}=await emit('sparks',{min:[-1.35,.5,-1.35],max:[1.35,3.54,1.35]},[0,-5,0],38)
- let zoom=1, pan=[0,0],basis=0,active='',battle=null,map,g,models,markers=[],wind,water,drag,startTime=0,raf=0,dirty=true,last=0,fxStart=-2000,fxPos,fxCloud,w=1,h=1,lastBattle
+ let metrics={},slow=0,zoom=1, pan=[0,0],basis=0,active='',battle=null,map,g,models,markers=[],wind,water,drag,startTime=0,raf=0,dirty=true,last=0,fxStart=-2000,fxPos,fxCloud,w=1,h=1,lastBattle
  const labels=holder.querySelector('.markers')
  const position=(x,y,z)=>{const v=V(x,y,z).project(view);return [(v.x+1)*w*.5,(1-v.y)*h*.5]}
  function redraw(){
@@ -108,7 +108,7 @@ export async function createVista(engine,docs,holder,select,settings){
  view.lookAt(pan[0],.34,pan[1]);Object.assign(view,{left:-span/2,right:span/2,top:span/aspect/2,bottom:-span/aspect/2})
  view.updateProjectionMatrix();view.updateMatrixWorld()
  for(const m of markers){
- const [x,y]=position(...m.at)
+ let [x,y]=position(...m.at);if(!battle&&w<580){const i=Number(m.node.dataset.pick);y+=[0,-10,-8,-8,0,13,-5,-7,-8,15,0][i];x=clamp(x,4+m.node.offsetWidth/2,w-4-m.node.offsetWidth/2)}
  m.node.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
  }
  dirty=true
@@ -116,7 +116,7 @@ export async function createVista(engine,docs,holder,select,settings){
  function resize(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,settings.detail?1.55:1))
  renderer.setSize(holder.clientWidth,holder.clientHeight,false)
- renderer.shadowMap.enabled=settings.detail
+ renderer.shadowMap.enabled=settings.detail;sun.shadow.needsUpdate=true
  redraw()
  }
  const observer=new ResizeObserver(resize);observer.observe(holder)
@@ -161,8 +161,8 @@ export async function createVista(engine,docs,holder,select,settings){
  for(const cell of hexes(4)){
  const [x,z]=point(cell),f=battle.features.find(a=>a.q===cell.q&&a.r===cell.r)
  const color=({river:'#2685a2',bridge:'#2685a2',wood:'#516c31',rock:'#6c6659',road:'#cda766',farm:'#bfad60'})[f?.type]||g.palette[(cell.q+cell.r)%2===0?0:1]
- const geo=new T.CylinderGeometry(.978,.99,.054,6)
- const m=addMesh(ground,geo,standard({color,transparent:true,opacity:f?.type?.match(/river|bridge/)?1:.71}))
+ const geo=new T.CylinderGeometry(.967,.979,.054,6)
+ const m=addMesh(ground,geo,standard({color,transparent:true,opacity:f?.type?.match(/river|bridge/)?1:.65}))
  m.position.set(x,.031,z)
  }
  }
@@ -209,7 +209,7 @@ export async function createVista(engine,docs,holder,select,settings){
  }
  lastBattle=battle
  }
- populate(actors,models,things)
+ populate(actors,models,things);sun.shadow.needsUpdate=true
  redraw()
  }
  function burst(x,z){
@@ -222,8 +222,9 @@ export async function createVista(engine,docs,holder,select,settings){
  raf=requestAnimationFrame(animate)
  if(!active||document.hidden)return
  if(settings.motion&&now-startTime<1450)redraw()
- const moving=settings.motion&&now-last>=(settings.detail?33:66)
- if(!dirty&&!moving)return
+ const moving=settings.motion&&now-last>=(settings.detail?40:75)
+ if(now-last>180&&last&&now-last<1500&&document.visibilityState==='visible')slow++
+ if(!dirty&&(!moving||(slow>3&&now-fxStart>1200)))return
  dirty=false;last=now
  if(moving&&wind){
  const v=wind.geometry.attributes.position
@@ -240,7 +241,7 @@ export async function createVista(engine,docs,holder,select,settings){
  frames[tick].particles.forEach(({position:[x,y,z]},i)=>attr.setXYZ(i,x+fxPos[0],y+.54,z+fxPos[1]));attr.needsUpdate=true;fxCloud.frustumCulled=false
  }
  }
- renderer.render(scene,view)
+ renderer.render(scene,view);metrics={calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles}
  }
  canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,...pan];canvas.setPointerCapture(e.pointerId)})
  canvas.addEventListener('pointermove',e=>{if(drag)focus(drag[2]-(e.clientX-drag[0])*basis,drag[3]-(e.clientY-drag[1])*basis*1.25)})
@@ -248,7 +249,7 @@ export async function createVista(engine,docs,holder,select,settings){
  if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<6){
  let best=Infinity,cmd
  for(let m of markers){
- const [x,y]=position(...m.at),d=Math.hypot(x-e.offsetX,y-e.offsetY-(m.node.classList.contains('move')?0:.58/basis))
+ let [x,y]=position(...m.at);if(!battle&&w<580){const i=Number(m.node.dataset.pick);y+=[0,-10,-8,-8,0,13,-5,-7,-8,15,0][i];x=clamp(x,4+m.node.offsetWidth/2,w-4-m.node.offsetWidth/2)}const d=Math.hypot(x-e.offsetX,y-e.offsetY-(m.node.classList.contains('move')?0:.58/basis))
  if(d<best&&d<.93/basis){best=d;cmd=m.node.dataset.pick}
  }
  if(cmd!=null)select(cmd)
@@ -258,5 +259,5 @@ export async function createVista(engine,docs,holder,select,settings){
  canvas.addEventListener('pointercancel',()=>drag=null)
  canvas.addEventListener('wheel',e=>{e.preventDefault();focus(...pan,zoom*Math.exp(-e.deltaY*.001))},{passive:false})
  resize();raf=requestAnimationFrame(animate)
- return {show,resize,focus,zoom:factor=>factor?focus(...pan,zoom*factor):focus(0,0,1),stats:()=>({provider:renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2',calls:renderer.info.render.drawCalls,triangles:renderer.info.render.triangles})}
+ return {show,resize,focus,zoom:factor=>factor?focus(...pan,zoom*factor):focus(0,0,1),stats:()=>({provider:renderer.backend.isWebGPUBackend?'WebGPU':'WebGL2',...metrics})}
 }

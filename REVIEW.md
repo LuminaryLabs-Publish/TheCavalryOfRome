@@ -17,3 +17,7 @@ After these, recheck all eleven requested steps against the source tree, the run
 ### 1. Strategic consequences
 
 The reserve preview matches real deployment and expires after a day. Six secondary orders affect denarii and renown. The legal campaign traversal now completes 72 engagements in 530 rounds. No battle results were injected. A new regression exercises a forecast, march and withdrawal.
+
+### 2. A more readable theater
+
+Distinct granaries, markets, foundries and watchtowers now join the fort, temple and capital. The terrain flattens locally under settlements. Updated mobile offsets separate the first road's labels. Checked 3D strategic and tactical screens on Chromium with software WebGL2 and WebGPU. The revised WebGPU frame counters showed 273,155 strategic triangles and 122,557 tactical triangles. Shadow maps are invalidated on scene or unit changes. These are geometry counts, not hardware frame rate claims.
