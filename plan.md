@@ -45,3 +45,17 @@ Use the pinned catalog for names and applicability. Runtime owns time and servic
 ## Recovery and acceptance
 
 A failed build blocks the entry switch. Reproduce at the smallest failed boundary, correct it and rerun dependents. Retain recoverable saves if storage fails. A failed public deployment is distinct from a pushed commit. Report the actual failure and leave workflows untouched. Evidence belongs in the repository review record and repeatable tests. The active spine links each decision to its consequence and next check.
+
+## Blender production pass
+
+Retain the commander silhouette, palette, eight painted bands and stable ink. Begin in Tibur. Qualify the mounted officer at an angle and in profile before using the same process on the other families. Keep the engine responsible for model identity, climate, input and combat poses.
+
+| Review | Gap | Change and acceptance |
+| --- | --- | --- |
+| 1 | Coarse mount and equipment | Section the horse and build out tack and armor. Reopen the native scene and GLB and check both views. |
+| 2 | Thin tree and town silhouettes | Author nine tree variants at three resolutions and complete the other 74 models at two resolutions. Validate geometry and inspect the whole gallery. |
+| 3 | Polygonal horizon | Round the foothills, sample roots on the same terrain grid and drift weather-matched mist behind orders. Compare a frozen camera at two times. |
+| 4 | Cost at distance and risk of separating ink | Match tiers to zoom, instance repeated forms, deform outlines with their painted mesh and test that revisiting a pose introduces no drift. |
+| 5 | Delivery and fallback | Rebuild the close-up archive from the native source, test zoom and incomplete downloads, revisit the twelve maps and fields and recheck the deployed tree. |
+
+Repeat the automated suite and three campaign routes three times. Compare final outputs to detect changes to combat results. [Source and modeling procedure](art/README.md)
