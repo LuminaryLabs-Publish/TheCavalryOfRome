@@ -1,6 +1,7 @@
 """Exercise Blender levels of detail and the interrupted-download fallback."""
 from pathlib import Path
 import os
+import sys
 import functools
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -16,9 +17,14 @@ def check():
     threading.Thread(target=server.serve_forever,daemon=True).start()
     url = 'http://127.0.0.1:%d/' % server.server_port
     with sync_playwright() as tools:
-        chromium = tools.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=[
-            '--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage',
-            '--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface','--use-vulkan=swiftshader'])
+        def launch():
+            args = [
+                '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage',
+                '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--disable-vulkan-surface',
+                '--use-vulkan=swiftshader'
+            ]
+            return tools.chromium.launch(executable_path=os.getenv('CHROMIUM'), args=args)
+
         errors = []
         def page_for(missing):
             page = chromium.new_page(viewport={'width':920,'height':596},reduced_motion='reduce')
@@ -39,33 +45,38 @@ def check():
             if os.getenv("CAPTURE"):
                 page.screenshot(path=Path(os.environ["CAPTURE"])/(name+".jpg"),quality=94,timeout=120000)
             return stats["triangles"]
-        page = page_for(False)
-        inspect(page,'lookout','film',1)
-        def action(key):
-            page.locator('[data-ui="'+key+'"]:visible').first.click()
-        action('begin')
-        action('start-normal')
-        page.wait_for_selector('.place')
-        normal = inspect(page,'sabine','map',1)
-        for _ in range(3):
-            action("in")
-        assert inspect(page,'sabine-close','map',2)>normal
-        action("fit")
-        page.wait_for_function("GameHost.stats().detailTier===1")
-        action("march")
-        page.wait_for_selector('.squad')
-        normal=inspect(page,'tibur','battle',1)
-        for _ in range(3):
-            action("in")
-        assert inspect(page,'tibur-close','battle',2)>normal
-        action("fit")
-        page.wait_for_function("GameHost.stats().detailTier===1")
-        page.close()
+        if "--download-only" not in sys.argv:
+            chromium=launch()
+            page = page_for(False)
+            inspect(page,'lookout','film',1)
+            def action(key):
+                page.locator('[data-ui="'+key+'"]:visible').first.click()
+            action('begin')
+            action('start-normal')
+            page.wait_for_selector('.place')
+            normal = inspect(page,'sabine','map',1)
+            for _ in range(3):
+                action("in")
+            assert inspect(page,'sabine-close','map',2)>normal
+            action("fit")
+            page.wait_for_function("GameHost.stats().detailTier===1")
+            action("march")
+            page.wait_for_selector('.squad')
+            normal=inspect(page,'tibur','battle',1)
+            for _ in range(3):
+                action("in")
+            assert inspect(page,'tibur-close','battle',2)>normal
+            action("fit")
+            page.wait_for_function("GameHost.stats().detailTier===1")
+            page.close()
+            chromium.close()
+            print("High detail and return to overview passed.",flush=True)
+        chromium=launch()
         page=page_for(True)
         stats=page.evaluate("GameHost.stats()")
         assert stats["provider"]=="WebGPU" and stats["playModels"]==0 and stats["triangles"]>1000
         assert not errors, errors
-        print("High detail, return to overview and interrupted download passed.",flush=True)
+        print("Interrupted download passed.",flush=True)
         chromium.close()
     server.shutdown()
 

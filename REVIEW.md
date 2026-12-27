@@ -1,6 +1,47 @@
-# The Cavalry of Rome • Commander revision
+# Blender miniatures and the Sabine hills
 
-The playable build is [d646853e](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/d646853efca1f3a3c07c3afdff2c077e460d362f). The [plan](plan.md), [production spine](.agent/cavalry-of-rome-spine-v0.0.1.jsonl), [domain inventory](DOMAINS.md) and [test instructions](tools/README.md) describe the implementation and how to reproduce these results. The prior audit used e8e98ed. Historical reports below refer to earlier builds.
+[Play](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Native gallery](art/Miniatures.blend) · [Modeling guide](art/README.md) · [Blender evidence](review/sculpt/blender.json) · [Browser and campaign checks](review/sculpt/checks.json)
+
+![The guard above the mist in Chromium](review/sculpt/lookout.jpg)
+
+The current playable revision is [a24dedf3](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/a24dedf37e59a784ad6fdf68074008ba844e0c06). The [Pages job](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52184404324) passed 132 tests and deployed the game. The opening view, two map views and two combat views below come from the sandbox browser. Blender renders show the source geometry under studio lighting.
+
+## Five reviews
+
+| Review | Finding and change | Check |
+| --- | --- | --- |
+| 1. Wing lancer | The original barrel was three intersecting forms. Replace it with a single cross-section mesh, taper the legs and model the muzzle, mane, bridle, saddle edges and crest. | [Three-quarter](review/sculpt/lancer.jpg) and [side](review/sculpt/side.jpg) renders. Re-importing the [GLB](art/WingLancer.glb) restored 11 groups and 25,868 triangles. |
+| 2. Whole gallery | Build distinct branching trees, stepped crowns, fluted stonework, folded cloth and equipment while retaining the scale and anchors of Tibur. | [All 83](review/sculpt/gallery.jpg) in 279 native meshes. The compressed source reopened and re-exported a byte-identical close-up mesh archive. |
+| 3. World | The old distant slopes broke into sharp peaks. Smooth the horizon outside alpine terrain, extend the foreground grove and layer the mist by wind and climate. Increase strategic sampling from 160 to 200 cells per side and tactical sampling from 72 to 112. | In the isolated mist test before replacing the models, 4,403 of 5,684 near-valley pixels changed by at least five levels over 4.8 seconds. The sampled rider and title stayed fixed. All 12 tactical configurations kept the banks outside playable hexes. |
+| 4. Detail and ink | Keep the eight-band light ramp and layered grain. At high detail, request at least 1.25× rasterization up to the resolution cap. Preserve thin contours on far trees. Reuse ink positions, indices and widths, retain separate welded normals and free the cinematic group during play. | The opening and two strategy frames matched byte for byte across the buffer change. Reported geometries dropped from 148 to 121 on the map and 111 to 84 during the encounter. Posing the rider twice at the same time reproduced its coordinates. |
+| 5. Recovery and release | Concurrent software-rendered sessions crashed. The new zoom sequence passed both camera transitions and produced all five captures. A second page in the same browser then crashed at startup during the interrupted-download test. Use a fresh process for that test. | The isolated interrupted download fell back to the original meshes. With 3D disabled, title, campaign, battle and phone checks passed on the simplified board. Root cause of the crashes remains unconfirmed. |
+
+![Nine Blender tree variants](review/sculpt/trees.png)
+
+## Browser and campaign checks
+
+| View | Overview | Close view |
+| --- | --- | --- |
+| Sabine Road | [644,191 submitted triangles](review/sculpt/sabine.jpg) | [1,466,281](review/sculpt/sabine-close.jpg) |
+| Tibur | [506,459 submitted triangles](review/sculpt/tibur.jpg) | [1,091,093](review/sculpt/tibur-close.jpg) |
+
+The checks cover 12 strategic maps and 12 first engagements in WebGPU. The first eight theaters ran before the final buffer change and the last four after it. Each fit view showed 11 province buttons with no clipping or pairwise overlap. WebGL2 covered the Tibur charge, 20 decoded sound files, a peak of 40 particles during the exchange, capture and reload, the last strike at Rome, the 12 victory banners, credits and a return to title. The charge and capture ran before the final buffer change, and the ending was replayed afterward.
+
+Three regression passes each checked 2,505 kit blobs, 28 domain entries, five Nexus documents, both rebuilt vendor bundles, 132 tests and three public-order campaign traversals. The campaign results agreed across passes.
+
+| Route | Battles won | Rounds | Capitals | Chapter retries |
+| --- | ---: | ---: | ---: | ---: |
+| Frontier | 72 | 455 | 12 | 0 |
+| Conquest | 120 | 731 | 12 | 0 |
+| Veteran | 72 | 536 | 12 | 1 |
+
+The models are procedural Blender geometry with rigid animation groups. The mist uses animated depth-tested layers. These runs establish functional coverage on Chromium software rendering. They leave physical-device frame pacing, long-session memory, thermal limits and independent visual review open.
+
+---
+
+## Earlier commander revision
+
+The earlier build was [d646853e](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/d646853efca1f3a3c07c3afdff2c077e460d362f). The [plan](plan.md), [production spine](.agent/cavalry-of-rome-spine-v0.0.1.jsonl), [domain inventory](DOMAINS.md) and [test instructions](tools/README.md) describe the implementation and how to reproduce these results. The prior audit used e8e98ed. Historical reports below refer to earlier builds.
 
 **Browser captures** from local Chromium using software graphics during integration and review. The small Gallia view includes the corrected labels. The Latium view shows the two river crossings at Portus. The victory capture follows a legal final battle.
 
@@ -113,7 +154,7 @@ The build under review is [44c2c33](https://github.com/LuminaryLabs-Publish/TheC
 
 The full conquest run submitted 5,290 legal commands. Frontier submitted 3,311 and Veteran submitted 7,411 including discarded attempts. The three runs of each route produced byte-identical result summaries. See [the GitHub test and deployment job](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52174790767) and [the public game](https://luminarylabs-publish.github.io/TheCavalryOfRome/).
 
-### Remaining production work
+### Production work identified in the earlier review
 
 1. Establish frame-time and memory budgets on physical phones, integrated graphics and desktop GPUs. Profile long sessions and use the data to set quality tiers.
 2. Give the cavalry, infantry and garrisons individual high-detail models, animated rigs, close-view materials and LOD transitions. Review each family at gameplay and inspection distances.

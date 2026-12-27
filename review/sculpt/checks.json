@@ -1,0 +1,595 @@
+{
+  "environment": "Sandbox Chromium, SwiftShader. Measurements concern coverage and submitted geometry. No hardware performance certification.",
+  "scope": "Cumulative visual review. Chapters 1 through 8 before the hull memory optimization. Chapters 9 through 12, camera, fallback and ending after it. Concurrent browser crashes prompted isolated reruns. The interrupted download check also crashed in a reused browser after the five zoom captures, then passed in a fresh process.",
+  "regressions": [
+    {
+      "passNumber": 1,
+      "testsPassed": 132,
+      "campaigns": [
+        {
+          "mode": "frontier",
+          "retries": 0,
+          "actions": 3199,
+          "battles": 72,
+          "won": 72,
+          "rounds": 455,
+          "capitals": 12,
+          "orders": [
+            2,
+            3,
+            5,
+            9,
+            10,
+            12
+          ],
+          "renown": 2881
+        },
+        {
+          "mode": "conquest",
+          "retries": 0,
+          "actions": 5090,
+          "battles": 120,
+          "won": 120,
+          "rounds": 731,
+          "capitals": 12,
+          "orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "renown": 4674
+        },
+        {
+          "mode": "veteran",
+          "retries": 1,
+          "actions": 4148,
+          "battles": 72,
+          "won": 72,
+          "rounds": 536,
+          "capitals": 12,
+          "orders": [
+            2,
+            3,
+            5,
+            9,
+            10,
+            12
+          ],
+          "renown": 2705
+        }
+      ]
+    },
+    {
+      "passNumber": 2,
+      "testsPassed": 132,
+      "campaigns": [
+        {
+          "mode": "frontier",
+          "retries": 0,
+          "actions": 3199,
+          "battles": 72,
+          "won": 72,
+          "rounds": 455,
+          "capitals": 12,
+          "orders": [
+            2,
+            3,
+            5,
+            9,
+            10,
+            12
+          ],
+          "renown": 2881
+        },
+        {
+          "mode": "conquest",
+          "retries": 0,
+          "actions": 5090,
+          "battles": 120,
+          "won": 120,
+          "rounds": 731,
+          "capitals": 12,
+          "orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "renown": 4674
+        },
+        {
+          "mode": "veteran",
+          "retries": 1,
+          "actions": 4148,
+          "battles": 72,
+          "won": 72,
+          "rounds": 536,
+          "capitals": 12,
+          "orders": [
+            2,
+            3,
+            5,
+            9,
+            10,
+            12
+          ],
+          "renown": 2705
+        }
+      ]
+    },
+    {
+      "passNumber": 3,
+      "testsPassed": 132,
+      "campaigns": [
+        {
+          "mode": "frontier",
+          "retries": 0,
+          "actions": 3199,
+          "battles": 72,
+          "won": 72,
+          "rounds": 455,
+          "capitals": 12,
+          "orders": [
+            2,
+            3,
+            5,
+            9,
+            10,
+            12
+          ],
+          "renown": 2881
+        },
+        {
+          "mode": "conquest",
+          "retries": 0,
+          "actions": 5090,
+          "battles": 120,
+          "won": 120,
+          "rounds": 731,
+          "capitals": 12,
+          "orders": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ],
+          "renown": 4674
+        },
+        {
+          "mode": "veteran",
+          "retries": 1,
+          "actions": 4148,
+          "battles": 72,
+          "won": 72,
+          "rounds": 536,
+          "capitals": 12,
+          "orders": [
+            2,
+            3,
+            5,
+            9,
+            10,
+            12
+          ],
+          "renown": 2705
+        }
+      ]
+    }
+  ],
+  "chapters": {
+    "map-01": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 36,
+      "instances": 489,
+      "triangles": 396769,
+      "calls": 94,
+      "geometries": 126,
+      "peakParticles": 0
+    },
+    "field-01": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 19,
+      "instances": 355,
+      "triangles": 272173,
+      "calls": 61,
+      "geometries": 89,
+      "peakParticles": 0
+    },
+    "map-02": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 34,
+      "instances": 339,
+      "triangles": 353333,
+      "calls": 92,
+      "geometries": 125,
+      "peakParticles": 0
+    },
+    "field-02": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 20,
+      "instances": 362,
+      "triangles": 312077,
+      "calls": 66,
+      "geometries": 95,
+      "peakParticles": 0
+    },
+    "map-03": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 36,
+      "instances": 416,
+      "triangles": 445365,
+      "calls": 99,
+      "geometries": 132,
+      "peakParticles": 0
+    },
+    "field-03": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 16,
+      "instances": 273,
+      "triangles": 341953,
+      "calls": 61,
+      "geometries": 90,
+      "peakParticles": 0
+    },
+    "map-04": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 31,
+      "instances": 540,
+      "triangles": 446843,
+      "calls": 90,
+      "geometries": 124,
+      "peakParticles": 0
+    },
+    "field-04": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 13,
+      "instances": 384,
+      "triangles": 349749,
+      "calls": 61,
+      "geometries": 90,
+      "peakParticles": 0
+    },
+    "map-05": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 31,
+      "instances": 670,
+      "triangles": 515065,
+      "calls": 94,
+      "geometries": 126,
+      "peakParticles": 0
+    },
+    "field-05": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 14,
+      "instances": 510,
+      "triangles": 407267,
+      "calls": 64,
+      "geometries": 92,
+      "peakParticles": 0
+    },
+    "map-06": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 31,
+      "instances": 691,
+      "triangles": 518213,
+      "calls": 95,
+      "geometries": 128,
+      "peakParticles": 0
+    },
+    "field-06": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 16,
+      "instances": 544,
+      "triangles": 414445,
+      "calls": 66,
+      "geometries": 95,
+      "peakParticles": 0
+    },
+    "map-07": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 31,
+      "instances": 635,
+      "triangles": 533823,
+      "calls": 93,
+      "geometries": 127,
+      "peakParticles": 0
+    },
+    "field-07": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 14,
+      "instances": 389,
+      "triangles": 400055,
+      "calls": 66,
+      "geometries": 95,
+      "peakParticles": 0
+    },
+    "map-08": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 37,
+      "instances": 345,
+      "triangles": 396817,
+      "calls": 108,
+      "geometries": 141,
+      "peakParticles": 0
+    },
+    "field-08": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 22,
+      "instances": 329,
+      "triangles": 346743,
+      "calls": 77,
+      "geometries": 106,
+      "peakParticles": 0
+    },
+    "map-09": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 34,
+      "instances": 372,
+      "triangles": 445565,
+      "calls": 101,
+      "geometries": 107,
+      "peakParticles": 0
+    },
+    "field-09": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 16,
+      "instances": 272,
+      "triangles": 363189,
+      "calls": 66,
+      "geometries": 68,
+      "peakParticles": 0
+    },
+    "map-10": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 33,
+      "instances": 412,
+      "triangles": 474713,
+      "calls": 98,
+      "geometries": 105,
+      "peakParticles": 0
+    },
+    "field-10": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 16,
+      "instances": 234,
+      "triangles": 355227,
+      "calls": 65,
+      "geometries": 67,
+      "peakParticles": 0
+    },
+    "map-11": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 35,
+      "instances": 415,
+      "triangles": 465973,
+      "calls": 102,
+      "geometries": 109,
+      "peakParticles": 0
+    },
+    "field-11": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 16,
+      "instances": 240,
+      "triangles": 355929,
+      "calls": 68,
+      "geometries": 70,
+      "peakParticles": 0
+    },
+    "map-12": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 37,
+      "instances": 481,
+      "triangles": 440779,
+      "calls": 108,
+      "geometries": 115,
+      "peakParticles": 0
+    },
+    "field-12": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 21,
+      "instances": 403,
+      "triangles": 368365,
+      "calls": 77,
+      "geometries": 79,
+      "peakParticles": 0
+    }
+  },
+  "camera": {
+    "lookout": {
+      "provider": "WebGPU",
+      "screen": "film",
+      "detailTier": 1,
+      "variants": 36,
+      "instances": 489,
+      "triangles": 857635,
+      "calls": 181,
+      "geometries": 137,
+      "peakParticles": 0
+    },
+    "sabine": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 1,
+      "variants": 36,
+      "instances": 489,
+      "triangles": 644191,
+      "calls": 152,
+      "geometries": 121,
+      "peakParticles": 0
+    },
+    "sabine-close": {
+      "provider": "WebGPU",
+      "screen": "map",
+      "detailTier": 2,
+      "variants": 36,
+      "instances": 489,
+      "triangles": 1466281,
+      "calls": 166,
+      "geometries": 127,
+      "peakParticles": 0
+    },
+    "tibur": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 1,
+      "variants": 19,
+      "instances": 355,
+      "triangles": 506459,
+      "calls": 108,
+      "geometries": 84,
+      "peakParticles": 0
+    },
+    "tibur-close": {
+      "provider": "WebGPU",
+      "screen": "battle",
+      "detailTier": 2,
+      "variants": 19,
+      "instances": 355,
+      "triangles": 1091093,
+      "calls": 114,
+      "geometries": 84,
+      "peakParticles": 0
+    }
+  },
+  "journeys": {
+    "tibur-ready": {
+      "provider": "WebGL2",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 19,
+      "instances": 355,
+      "triangles": 329953,
+      "calls": 70,
+      "geometries": 101,
+      "peakParticles": 0
+    },
+    "charged": {
+      "provider": "WebGL2",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 19,
+      "instances": 355,
+      "triangles": 329665,
+      "calls": 71,
+      "geometries": 103,
+      "peakParticles": 40
+    },
+    "tibur-final": {
+      "provider": "WebGL2",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 19,
+      "instances": 355,
+      "triangles": 323969,
+      "calls": 66,
+      "geometries": 97,
+      "peakParticles": 0
+    },
+    "raised": {
+      "provider": "WebGL2",
+      "screen": "map",
+      "detailTier": 0,
+      "variants": 36,
+      "instances": 489,
+      "triangles": 452535,
+      "calls": 105,
+      "geometries": 136,
+      "peakParticles": 0
+    },
+    "rome-final": {
+      "provider": "WebGL2",
+      "screen": "battle",
+      "detailTier": 0,
+      "variants": 19,
+      "instances": 395,
+      "triangles": 343809,
+      "calls": 63,
+      "geometries": 67,
+      "peakParticles": 0
+    },
+    "triumph": {
+      "provider": "WebGL2",
+      "screen": "film",
+      "detailTier": 0,
+      "variants": 37,
+      "instances": 481,
+      "triangles": 666215,
+      "calls": 120,
+      "geometries": 132,
+      "peakParticles": 0
+    }
+  }
+}
