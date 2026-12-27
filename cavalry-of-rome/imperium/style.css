@@ -112,3 +112,7 @@ h2{font-size:27px}.block{gap:6px}.town{padding:0;border:0}.group button{padding:
 }
 @media(max-height:540px) and (orientation:landscape){main{grid-template-columns:64% 36%;grid-template-rows:100%}.heading span,#key{display:none}.place{font-size:10px}.camera{bottom:3px}.footer{position:static}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.signals{padding:8px 11px;font-size:12px;border-left:2px solid #d3a258;background:#05151b82;color:#e8dbc6}
+.squad{white-space:nowrap;font-size:12px;padding:4px 7px}
+@media(max-width:580px){.squad{font-size:10px;padding:2px 4px}.squad.target{font-size:9px}.signals{order:4}}
+@media(max-height:820px) and (min-width:821px){aside:has(.cards){gap:9px}.signals{padding:4px 7px;font-size:11px}.cards{gap:5px}.card{padding:6px}.card span{line-height:1.29}.card b{font-size:13px}}

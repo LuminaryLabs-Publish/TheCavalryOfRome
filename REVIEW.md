@@ -21,3 +21,7 @@ The reserve preview matches real deployment and expires after a day. Six seconda
 ### 2. A more readable theater
 
 Distinct granaries, markets, foundries and watchtowers now join the fort, temple and capital. The terrain flattens locally under settlements. Updated mobile offsets separate the first road's labels. Checked 3D strategic and tactical screens on Chromium with software WebGL2 and WebGPU. The revised WebGPU frame counters showed 273,155 strategic triangles and 122,557 tactical triangles. Shadow maps are invalidated on scene or unit changes. These are geometry counts, not hardware frame rate claims.
+
+### 3. Tactical command and feedback
+
+Added unit type letters, short movement animations, damage and counterattack messages, particles for lost formations and a running order history. Tested Chromium WebGPU at 1152×740. Recruited cavalry, chose Wedge, marched, moved manually, reloaded and matched the whole saved encounter, ended with E, received the AI response, delegated 16 individual legal orders and won Tibur in four rounds without losing a formation. The report gave 29 denarii including the secondary order. Confirmed map ownership, opened the journal, then restarted on Veteran.

@@ -64,13 +64,16 @@ function populate(group,models,placements){
  const kind=p.shape
  if(!batches.has(kind))batches.set(kind,[])
  part.position.set(p.x,p.y,p.z);part.rotation.set(p.rx,p.ry,p.rz);part.scale.set(p.w,p.h,p.d);part.updateMatrix()
- batches.get(kind).push([new T.Matrix4().multiplyMatrices(base.matrix,part.matrix),C(p.c)])
+ batches.get(kind).push([new T.Matrix4().multiplyMatrices(base.matrix,part.matrix),C(p.c),a.delta])
  }
  }
  for(let [kind,items] of batches){
  const mesh=new T.InstancedMesh(geometries[kind](),standard({roughness:kind==='pole'?.51:.82}),items.length)
  items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)})
  mesh.receiveShadow=true;mesh.castShadow=true;group.add(mesh)
+ const motion=[]
+ items.forEach(([mat,,delta],index)=>{if(delta)motion.push({index,mat,delta})})
+ if(motion.length){mesh.userData.motion=motion;mesh.frustumCulled=false}
  }
 }
 export async function createVista(engine,docs,holder,select,settings){
@@ -94,7 +97,7 @@ export async function createVista(engine,docs,holder,select,settings){
  const atelier=engine.n.sequence.prepare(docs.atelier),layout=engine.n.sequence.prepare(docs.scenery),impacts=engine.n.sequence.prepare(docs.effects)
  const emit=(id,velocity,acceleration,count)=>impacts.run({definition:{id,emitters:[{id,count,lifetimeTicks:31,velocity,acceleration,drag:.025}]}})
  const {frames}=await emit('sparks',{min:[-1.35,.5,-1.35],max:[1.35,3.54,1.35]},[0,-5,0],38)
- let metrics={},slow=0,zoom=1, pan=[0,0],basis=0,active='',battle=null,map,g,models,markers=[],wind,water,drag,startTime=0,raf=0,dirty=true,last=0,fxStart=-2000,fxPos,fxCloud,w=1,h=1,lastBattle
+ let motionStart=-9999,metrics={},slow=0,zoom=1, pan=[0,0],basis=0,active='',battle=null,map,g,models,markers=[],wind,water,drag,startTime=0,raf=0,dirty=true,last=0,fxStart=-2000,fxPos,fxCloud,w=1,h=1,lastBattle
  const labels=holder.querySelector('.markers')
  const position=(x,y,z)=>{const v=V(x,y,z).project(view);return [(v.x+1)*w*.5,(1-v.y)*h*.5]}
  function redraw(){
@@ -175,13 +178,13 @@ export async function createVista(engine,docs,holder,select,settings){
  async function show(s,world,choices={}){
  map=world
  battle=s.session?.battle.battle??null
- const tag=map.id+'-'+(battle?s.target:'map')
+ if(!settings.motion)motionStart=-9999;const tag=map.id+'-'+(battle?s.target:'map')
  if(tag!==active){
  active=tag;zoom=1;pan=[0,0];lastBattle=null;fxStart=-2000
  await build();startTime=performance.now();resize()
  }
  clear(actors);markers=[];labels.replaceChildren()
- const things=[]
+ const things=[];motionStart=-9999
  if(!battle){
  for(let p of map.sites){
  let mode=route(s,p.i),owned=mode==='Roman',chosen=s.target===p.i,y=height(g,p.x,p.z)
@@ -202,11 +205,17 @@ export async function createVista(engine,docs,holder,select,settings){
  const mat=own?'#811623':'#064873'
  const m=addMesh(actors,new T.CylinderGeometry(.694,.73,.108,32),standard({color:mat}));m.position.set(x,.135,z)
  ring(x,.2,z,chosen||target?.769:.693,chosen?0xffda47:target?0xff5126:own?0xffc37d:0x72d3ff)
- for(let j of (u.type==='heavy'?[0]:[-1,1]))things.push({model:u.side+u.type,x:x+j*.241,y:.19,z,scale:u.type==='heavy'?.645:.601,yaw:facing})
- marker([x,.135,z+.566],'squad '+u.side+(chosen?' selected':'')+(target?' target':''),(target?'⚔ ':'')+u.strength,(own?'Roman ':'Enemy ')+u.label+' · '+u.strength+' strength · '+u.morale+' morale','unit:'+u.id)
  const old=lastBattle?.units.find(v=>v.id===u.id)
+ let delta
+ if(settings.motion&&old&&(old.q!==u.q||old.r!==u.r)){
+ const [ox,oz]=point(old)
+ delta=[ox-x,oz-z];motionStart=performance.now()
+ }
+ for(let j of (u.type==='heavy'?[0]:[-1,1]))things.push({delta,model:u.side+u.type,x:x+j*.241,y:.19,z,scale:u.type==='heavy'?.645:.601,yaw:facing})
+ marker([x,.135,z+.566],'squad '+u.side+(chosen?' selected':'')+(target?' target':''),(target?'⚔ ':'')+({heavy:'C',light:'S',medium:'L'}[u.type])+' '+u.strength,(own?'Roman ':'Enemy ')+u.label+' · '+u.strength+' strength · '+u.morale+' morale','unit:'+u.id)
  if(old&&old.strength>u.strength)burst(x,z)
  }
+ for(const old of lastBattle?.units??[])if(alive(old)&&!alive(battle.units.find(v=>v.id===old.id)))burst(...point(old))
  lastBattle=battle
  }
  populate(actors,models,things);sun.shadow.needsUpdate=true
@@ -224,8 +233,23 @@ export async function createVista(engine,docs,holder,select,settings){
  if(settings.motion&&now-startTime<1450)redraw()
  const moving=settings.motion&&now-last>=(settings.detail?40:75)
  if(now-last>180&&last&&now-last<1500&&document.visibilityState==='visible')slow++
- if(!dirty&&(!moving||(slow>3&&now-fxStart>1200)))return
+ if(!dirty&&(!moving||(slow>3&&now-fxStart>1200&&motionStart<0)))return
  dirty=false;last=now
+ if(motionStart>0){
+ const t=clamp((now-motionStart)/440,0,1),move=1-t*t*(3-2*t)
+ const mat=new T.Matrix4()
+ for(let mesh of actors.children)if(mesh.userData.motion){
+ for(let {index,mat:original,delta} of mesh.userData.motion){
+ mat.copy(original)
+ mat.elements[12]+=move*delta[0];mat.elements[14]+=move*delta[1]
+ mat.elements[13]+=Math.abs(Math.sin(t*Math.PI*3))*.074
+ mesh.setMatrixAt(index,mat)
+ }
+ mesh.instanceMatrix.needsUpdate=true
+ }
+ sun.shadow.needsUpdate=true
+ if(t===1)motionStart=-9999
+ }
  if(moving&&wind){
  const v=wind.geometry.attributes.position
  for(let i=0;i<v.count;i++)v.setY(i,6-((i*1.13+now*(map.weather==='rain'?.007:.00075))%6))

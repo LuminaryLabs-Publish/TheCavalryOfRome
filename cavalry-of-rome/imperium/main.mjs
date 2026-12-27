@@ -38,6 +38,18 @@ function cue(strike=false){
  osc.connect(vol).connect(ctx.destination);osc.start(t);osc.stop(t+.29)
  }
 }
+function eventSummary(event){
+ const label=id=>{const unit=b.units.find(a=>a.id===id);return unit?(unit.side==='attacker'?'Roman ':'Enemy ')+unit.label:'Unit'}
+ switch(event.type){
+ case 'unit-moved':return label(event.unitId)+' moved'
+ case 'unit-attacked':return (event.charge?'Charge · ':'')+label(event.defenderId)+' −'+event.damage
+ case 'counterattacked':return 'Counter · '+label(event.defenderId)+' −'+event.damage
+ case 'doctrine-played':return (event.side==='attacker'?'Rome':'Enemy')+' · '+DOCTRINE_DEFS[event.cardType].title
+ case 'formation-rallied':return label(event.unitId)+' rallied'
+ case 'momentum-surge':return 'Momentum spent · +1 Command'
+ default:return ''
+ }
+}
 function status(){
  const p=s.session?.battle.players.attacker
  $('stores').innerHTML=b?stat('Round',b.turn+'/20')+stat('Command',p.command)+stat('Supply',p.supply)+stat('Momentum',p.momentum):stat('Day',s.day+'/'+(s.difficulty==='normal'?18:13))+stat('Denarii',s.gold)+stat('Supply',s.supply)+stat('Morale',s.morale+'%')
@@ -68,10 +80,11 @@ function tactics(){
  let d=DOCTRINE_DEFS[card.type]
  return btn('card-'+i,'<b>'+d.title+'</b><span>'+d.description+'</span><small>'+d.cost+' supply</small>','card',!ok({type:'play-doctrine',instanceId:card.instanceId}))
  }).join('')
+ const history=t.events.map(eventSummary).filter(Boolean).slice(-3)
  const st=UNIT_STATS[u.type],hint=!p.command?'End your turn to refresh Command.':choices.targets.length?'Strike a red-ringed enemy for 2 Command.':choices.moves.length?'Move to a diamond for 1 Command. Select a blue unit to inspect it.':'Select another red formation or end your turn.'
  return '<div class="block">'+row('<small>Roman formation</small>',btn('next','Next ↻','link'))+'<h3>'+u.label+' · '+u.strength+'/6</h3><p class="minor">Morale '+u.morale+' · Move '+st.move+' · Range '+st.range+' · Attack '+st.attack+'</p><p>'+hint+'</p></div>'+
  '<div class="actions">'+btn('rally','Rally · 1','',!ok({type:'rally',unitId:u.id}))+btn('surge','Surge · 2','',!ok({type:'surge'}))+btn('delegate','Delegate order')+'</div>'+
- block(p.doctrinePlayed?'Doctrine used':'Doctrine · one per turn','<div class="cards">'+hand+'</div>','recruits')+
+ (history.length?'<div class="signals" role="log">'+history.join('<br>')+'</div>':'')+block(p.doctrinePlayed?'Doctrine used':'Doctrine · one per turn','<div class="cards">'+hand+'</div>','recruits')+
  '<div class="footer">'+row(btn('retreat','Withdraw','link'),'<span class="minor">'+friendly.length+' Roman · '+b.units.filter(a=>a.side==='defender'&&alive(a)).length+' enemy</span>')+btn('end','End turn','primary')+'</div>'
 }
 function modal(title,body,closable=true){
@@ -90,7 +103,7 @@ function journal(){
  modal('War journal','<small>'+map.title+' · '+map.leader+'</small><p>'+map.brief+'</p><p>Renown '+s.fame+' · '+s.record.length+' battles</p><div class="block">'+theaters.map(t=>row('<span>'+roman[t.id]+'. '+t.title+'</span>','<small>'+(t.id<s.chapter||s.phase==='victory'?'Won':t.id===s.chapter?'Here':'—')+'</small>')).join('')+'</div><h3>Last reports</h3>'+s.record.slice(-12).reverse().map(r=>row('<span>'+theaters[r.chapter].names[r.target]+'</span>',r.win?'Captured':'Lost')).join(''))
 }
 function manual(){
- modal('Field manual','<h3>Secure the road</h3><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing.</p><h3>Win the engagement</h3><p>Select a red unit by its number. Diamonds show legal moves. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>'+btn('close','Return to command','primary'))
+ modal('Field manual','<h3>Secure the road</h3><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>'+btn('close','Return to command','primary'))
 }
 function options(){
  modal('Settings',['music','sound','detail','motion'].map((k,i)=>'<label>'+['Campaign music','Order sounds','Fine shadows','Camera and weather motion'][i]+'<input type="checkbox" data-option="'+k+'" '+(settings[k]?'checked':'')+'></label>').join('')+'<p class="minor">Autosave is local to this browser. '+scene.stats().provider+' · '+s.difficulty+'</p>'+btn('confirm','New campaign')+'<a href="./multiplayer/index.html">Standalone multiplayer</a><a href="./legacy.html">Legacy campaign</a>')
@@ -128,11 +141,14 @@ async function act(a){
  if(sheet.open)sheet.close()
  if(!writeSave(storage,s))note('Storage unavailable · progress is temporary')
  if(a.type==='end-turn'||a.type==='march'||a.type==='new'||s.phase!==prior.phase){active=null;panel.scrollTop=0}
- cue(a.type==='attack'||s.phase==='report')
+ const recent=s.session?.battle.events.filter(e=>e.seq>(prior.session?.battle.sequence??0))??[]
+ const hits=recent.filter(e=>e.damage)
+ cue(hits.length||s.phase==='report')
  await paint()
  if(a.type==='recruit')note(names[a.rank]+' recruited')
  if(a.type==='rest'&&s.phase==='map')note('Camp rested · strength and supplies restored')
- if(a.type==='end-turn'&&b)note('Round '+b.turn+' · your command')
+ if(hits.length&&b)note(hits.map(eventSummary).join(' · '))
+ else if(a.type==='end-turn'&&b)note('Round '+b.turn+' · your command')
  }catch(err){note(err.message);console.error(err)}finally{locked=false}
 }
 async function pick(id){
