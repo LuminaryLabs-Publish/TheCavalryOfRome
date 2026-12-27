@@ -80,6 +80,7 @@ console.log(
     won: won.length,
     rounds: battles.reduce((n, r) => n + r.rounds, 0),
     capitals: 12,
+    orders: won.filter((r) => r.orderEarned).map((r) => r.chapter + 1),
     renown: state.fame,
   }),
 );

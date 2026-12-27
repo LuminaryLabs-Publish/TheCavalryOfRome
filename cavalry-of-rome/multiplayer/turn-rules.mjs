@@ -102,6 +102,8 @@ export function dispatchMultiplayerAction(original,side,command){
   const advanced=performCombatAction(s.battle,{type:'end-turn'});if(!advanced.accepted)return bad(original,advanced.reason);
   s.battle=advanced.state;
   const next=s.players[other(side)];next.command=RULES.command;next.doctrinePlayed=false;next.surged=false;next.roadMomentumEarned=false;
+  // Losing both ferry terminals delays the first enemy response in Thracia.
+  if(side==='attacker'&&s.ferriesCut===true&&s.battle.turn===1)next.command-=2;
   const e=addEvent(s,'activation-ended',{side,finishedSide:side,nextSide:other(side)});
   const limit=finishTwentyRounds(s);
   return ok(s,limit?[e,limit]:[e]);

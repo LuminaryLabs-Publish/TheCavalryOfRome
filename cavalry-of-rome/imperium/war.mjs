@@ -1,3 +1,5 @@
+import { theaterOrder } from "./orders.mjs";
+export { theaterOrder };
 // Each theater starts with a supply base. Sites 1–9 are optional beyond the
 // seal requirement. The last site is the enemy seat.
 export const theaters = [
@@ -191,29 +193,52 @@ const layout = [
   [4.55, 3.45],
   [6.95, 0],
 ];
+// Retain previously reachable marches while giving every theater a distinct
+// set of roads. Offset the middle approaches to fit passes, rivers and coasts.
+// Values are world-space offsets from the shared label-safe anchors.
+const geography = [
+  { north: [0, 0], south: [0, 0], center: [0, 0] }, // Sabine Road
+  { north: [0.22, 0.61], south: [0.5, -0.09], center: [0.4, 0.34] },
+  { north: [-0.53, 0.25], south: [0.66, -0.27], center: [-0.31, 0.53] },
+  { north: [0.15, -0.18], south: [0.24, 0.14], center: [0.62, -0.42] },
+  { north: [0.74, 0.39], south: [-0.47, -0.54], center: [-0.23, -0.3] },
+  { north: [-0.2, 0.05], south: [-0.19, -0.32], center: [0.66, 0.2] },
+  { north: [-0.57, 0.31], south: [0.23, -0.56], center: [0.51, -0.22] },
+  { north: [0.35, 0.11], south: [0.53, -0.12], center: [-0.27, 0.66] },
+  { north: [0.39, -0.14], south: [-0.31, -0.58], center: [-0.12, -0.46] },
+  { north: [-0.31, 0.42], south: [0.33, -0.04], center: [0.45, -0.18] },
+  { north: [0.69, 0.27], south: [0.41, -0.4], center: [0.15, 0.35] },
+  { north: [-0.47, 0.05], south: [-0.34, 0.14], center: [0.44, -0.38] },
+];
 export function mapFor(id) {
   const t = theaters[id],
     edges = roads.map((a) => a.slice());
   if (id % 3 !== 1) edges.push([6, 7]);
   if (id % 3 !== 0) edges.push([3, 4], [4, 5]);
   if (id % 2) edges.push([8, 9]);
-  const sites = layout.map(([x, z], i) => ({
-    i,
-    x: x + Math.sin(i * 7 + id) * 0.29,
-    z: (z + Math.cos(i * 3 + id) * 0.32) * (id % 2 ? -1 : 1),
-    name: t.names[i],
-    kind: (i + id * 3 - 1 + 6) % 6,
-    foes:
-      i === 0
-        ? 0
-        : Math.min(
-            7,
-            2 + Math.floor(i / 4) + Math.floor(id / 4) + (i === 10 ? 1 : 0),
-          ),
-    links: edges
-      .filter((e) => e.includes(i))
-      .map((e) => (e[0] === i ? e[1] : e[0])),
-  }));
+  if (id >= 6) edges.push([1, 2]);
+  const { north, south, center } = geography[id];
+  const sites = layout.map(([x, z], i) => {
+    const [dx, dz] =
+      i === 0 || i === 10 ? [0, 0] : i === 4 ? center : z < 0 ? north : south;
+    return {
+      i,
+      x: x + dx + Math.sin(i * 7 + id) * 0.29,
+      z: (z + dz + Math.cos(i * 3 + id) * 0.32) * (id % 2 ? -1 : 1),
+      name: t.names[i],
+      kind: (i + id * 3 - 1 + 6) % 6,
+      foes:
+        i === 0
+          ? 0
+          : Math.min(
+              7,
+              2 + Math.floor(i / 4) + Math.floor(id / 4) + (i === 10 ? 1 : 0),
+            ),
+      links: edges
+        .filter((e) => e.includes(i))
+        .map((e) => (e[0] === i ? e[1] : e[0])),
+    };
+  });
   return { sites, edges, ...t };
 }
 export function route(s, i) {
@@ -233,6 +258,72 @@ export const hexes = (radius) => {
   return cells;
 };
 export const point = ({ q, r }) => [Math.sqrt(3) * (q + r / 2), -1.5 * r];
+// A medium-distance road remains open through the center. Keep deployment
+// ranks and the two advanced stances clear. All other feature placement is
+// deterministic, using site identity rather than elapsed time or draw order.
+function featurePainter(chapter, target, legacy) {
+  const seed = chapter * 11 + target;
+  const biome = theaters[chapter].biome;
+  const flood =
+    chapter === 5 ||
+    chapter === 7 ||
+    (chapter === 1 && target % 2 === 0) ||
+    (![3, 6, 9].includes(chapter) && seed % 4 === 2);
+  const left = -(2 + (seed % 3));
+  const right = 2 + ((chapter + 2 * target) % 3);
+  const woodRate = {
+    coast: 16,
+    olive: 21,
+    pine: 32,
+    alpine: 17,
+    ochre: 15,
+    desert: 6,
+  }[biome];
+  const rockRate = {
+    coast: 17,
+    olive: 19,
+    pine: 21,
+    alpine: 36,
+    ochre: 26,
+    desert: 22,
+  }[biome];
+  const scramble = (q, r, salt) => {
+    let h =
+      Math.imul(q + 8, 1597334677) ^
+      Math.imul(r + 9, 3812015801) ^
+      Math.imul(seed + salt, 1103515245);
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    return ((h ^ (h >>> 16)) >>> 0) % 100;
+  };
+  return (q, r) => {
+    if (legacy || seed === 1) {
+      const hash = Math.abs(19 * q + 37 * r + seed * 13 + q * r * 17);
+      if (r === 0 && seed % 3 === 2)
+        return q === 0 || Math.abs(q) === 3 ? "bridge" : "river";
+      if (q === -Math.trunc(r / 2)) return "road";
+      if (hash % 6 === 0 && Math.abs(r) <= 1 && Math.abs(q) > 1) return "rock";
+      if (hash % 5 < 1) return "wood";
+      return hash % 13 === 1 ? "farm" : "field";
+    }
+    if (r === 0 && flood)
+      return q === 0 || q === left || q === right ? "bridge" : "river";
+    if (q === -Math.trunc(r / 2)) return "road";
+    // Wooded refuges in Asia Minor are always reachable by both sides.
+    if (chapter === 8 && r === -1 && q === 1) return "wood";
+    if (
+      Math.abs(r) <= 1 &&
+      Math.abs(q) > 1 &&
+      Math.abs(q + r / 2) < 3.5 &&
+      scramble(q, r, 5) < rockRate
+    )
+      return "rock";
+    if (scramble(q, r, 19) < woodRate) return "wood";
+    if (scramble(q, r, 29) < (biome === "olive" ? 15 : 9)) return "farm";
+    return "field";
+  };
+}
+
 export function encounter({
   chapter,
   target,
@@ -240,24 +331,17 @@ export function encounter({
   stance,
   reinforced = false,
   difficulty,
+  legacy = false,
 }) {
   const site = mapFor(chapter).sites[target],
     seed = chapter * 11 + target;
   const radius = 4,
-    river = seed % 3 === 2,
+    terrainAt = featurePainter(chapter, target, legacy),
     features = [],
     cells = [];
   const blocked = [];
   for (const { q, r } of hexes(radius)) {
-    const hash = Math.abs(19 * q + 37 * r + seed * 13 + q * r * 17);
-    let type = "field";
-    if (r === 0 && river)
-      type = q === 0 || Math.abs(q) === 3 ? "bridge" : "river";
-    else if (q === -Math.trunc(r / 2)) type = "road";
-    else if (hash % 6 === 0 && Math.abs(r) <= 1 && Math.abs(q) > 1)
-      type = "rock";
-    else if (hash % 5 < 1) type = "wood";
-    else if (hash % 13 === 1) type = "farm";
+    const type = terrainAt(q, r);
     if (type === "field") continue;
     const obstacle = ["rock", "river"].includes(type);
     if (obstacle) blocked.push(key(q, r));
@@ -349,7 +433,8 @@ export function encounter({
 // Every third day the rival commander shifts a reserve onto an open road.
 // The preview and the actual deployment share this choice.
 export function guardedRoad(s) {
-  if (s.day % 3 !== 0) return -1;
+  if (s.day % 3 !== 0 || (s.chapter === 5 && theaterOrder(s).complete))
+    return -1;
   const roads = mapFor(s.chapter).sites.filter(
     (p) => p.foes < 7 && route(s, p.i) === "Open",
   );

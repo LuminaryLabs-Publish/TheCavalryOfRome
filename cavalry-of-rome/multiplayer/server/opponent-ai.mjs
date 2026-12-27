@@ -22,7 +22,7 @@ export function publicFeatures(state,side='attacker'){
   clamp(yours.filter(u=>u.type==='heavy').length/4,0,1),
   clamp(theirs.filter(u=>u.type==='heavy').length/4,0,1),
   clamp(yours.filter(u=>u.type==='light').length/4,0,1),
-  clamp(state.battle.features.filter(f=>f.type==='woods').length/35,0,1),
+  clamp(state.battle.features.filter(f=>f.type==='woods'||f.type==='wood').length/35,0,1),
   clamp(state.battle.features.filter(f=>f.type==='road').length/20,0,1)];
 }
 export function newOpponentModel(seed='cavalry-ai'){
@@ -99,6 +99,76 @@ export async function chooseAiDoctrine(state,side,model){
   return val;
  },model);
 }
+// A regional commander biases the existing legal candidates rather than
+// moving units directly. A broken formation falls back to the learned policy.
+export function commanderBias(state, side, command) {
+  if (!state.tactic || side !== 'defender') return 0;
+  const allies = alive(state, side);
+  if (allies.length <= 1) return 0;
+  const enemies = alive(state, 'attacker');
+  const unit = allies.find((u) => u.id === command.unitId);
+  const target = enemies.find((u) => u.id === command.targetUnitId);
+  const type = command.type;
+  const cell = type === 'move' ? command : unit;
+  const tile = state.battle.features.find(
+    (f) => f.q === cell.q && f.r === cell.r,
+  )?.type;
+  const nearest = Math.min(...enemies.map((e) => hexDistance(cell, e)));
+  switch (state.tactic) {
+    case 'column':
+      return unit.type === 'medium' && tile === 'road' ? 0.72 : 0;
+    case 'crossing':
+      return unit.type === 'light' && nearest === 2
+        ? 0.8
+        : tile === 'bridge'
+          ? 0.45
+          : 0;
+    case 'pursuit':
+      return target && target.strength < 4
+        ? 0.85
+        : unit.type === 'heavy' && nearest === 1
+          ? 0.45
+          : 0;
+    case 'hold':
+      return Math.abs(cell.q) <= 1 && Math.abs(cell.r) <= 1 ? 0.52 : 0;
+    case 'escort':
+      return target?.type === 'medium' ? 0.9 : 0;
+    case 'river':
+      return unit.type === 'heavy' && tile === 'bridge' ? 0.96 : 0;
+    case 'gate':
+      return type === 'rally'
+        ? 0.85
+        : allies.some(
+              (a) =>
+                a !== unit && a.type === 'medium' && hexDistance(cell, a) === 1,
+            )
+          ? 0.32
+          : 0;
+    case 'flank':
+      return unit.type === 'light' && Math.abs(cell.q + cell.r * 0.5) >= 2
+        ? 0.69
+        : 0;
+    case 'kite':
+      return unit.type === 'light'
+        ? nearest === 2
+          ? 0.88
+          : nearest < 2
+            ? -0.42
+            : 0
+        : 0;
+    case 'cover':
+      return tile === 'wood' && unit.type === 'light' ? 0.89 : 0;
+    case 'raider':
+      return target?.type === 'light' ? 0.88 : 0;
+    case 'isolate':
+      return target &&
+        !enemies.some((e) => e !== target && hexDistance(target, e) === 1)
+        ? 0.91
+        : 0;
+    default:
+      return 0;
+  }
+}
 function possible(state,side,model){
  const p=state.players[side],out=[];
  for(const unit of alive(state,side)){
@@ -113,6 +183,7 @@ function possible(state,side,model){
   if(p.command>=1&&!unit.moved&&!unit.acted&&unit.morale<85)
    out.push({command:{type:'rally',unitId:unit.id},score:.5+(85-unit.morale)/90+next(model)*.2});
  }
+ if(state.tactic)for(const item of out)item.score+=commanderBias(state,side,item.command);
  return out;
 }
 /** Uses only legal game API, imperfectly. Does not manipulate hidden human state. */

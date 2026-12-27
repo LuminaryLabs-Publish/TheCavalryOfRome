@@ -1,4 +1,5 @@
-import { mission, guardedRoad } from "./war.mjs";
+import { commander, savedGrain } from "./orders.mjs";
+import { mission, guardedRoad, theaterOrder } from "./war.mjs";
 import { createEngine, defineDomainServiceKit } from "../vendor/runtime.mjs";
 import {
   theaters,
@@ -17,6 +18,7 @@ import {
 import {
   reachableHexes,
   attackableUnits,
+  attackPreview,
   hexDistance,
   UNIT_STATS,
 } from "../tactical/hex-combat.mjs";
@@ -69,6 +71,9 @@ function validReport(r) {
     integer(r.rounds, 1, 21) &&
     integer(r.lost, 0, 8) &&
     integer(r.gold, 0, 500) &&
+    ["cover", "escort", "orderEarned"].every(
+      (k) => r[k] === undefined || typeof r[k] === "boolean",
+    ) &&
     typeof r.win === "boolean"
   );
 }
@@ -125,7 +130,12 @@ export function validate(s) {
       (s.phase !== "report" ||
         (validReport(s.report) &&
           s.report.chapter === s.chapter &&
-          s.report.target === s.target)),
+          s.report.target === s.target &&
+          (s.report.objective == null ||
+            s.report.objective === objectiveText(s)) &&
+          (s.report.events === undefined ||
+            (Array.isArray(s.report.events) &&
+              s.report.events.length <= 160)))),
     "Invalid reports",
   );
   check(
@@ -139,6 +149,12 @@ export function validate(s) {
       b = t.battle;
     check(
       isValidCampaignModel(s.session.model) &&
+        (s.session.edition === undefined ||
+          (s.session.edition === 2 &&
+            t.tactic === commander(s.chapter) &&
+            t.ferriesCut === (s.chapter === 7 && theaterOrder(s).complete) &&
+            (s.session.cover === undefined ||
+              (s.chapter === 8 && s.session.cover === true)))) &&
         b.phase === "attacker" &&
         !b.outcome &&
         b.radius === 4 &&
@@ -149,6 +165,7 @@ export function validate(s) {
     const initial = encounter({
       ...s,
       reinforced: s.session.reinforced ?? false,
+      legacy: !s.session.edition,
     }).board;
     check(
       JSON.stringify(b.features) === JSON.stringify(initial.featureCells) &&
@@ -219,13 +236,32 @@ export function validate(s) {
   }
   return s;
 }
+function restore(state) {
+  const s = validate(state);
+  if (s.session && !s.session.edition) {
+    // Legacy snapshots recorded the AP cost as distance. For a cavalry unit
+    // spending two AP to enter woods the only possible legal path was one hex.
+    const board = s.session.battle.battle;
+    for (const u of board.units) {
+      if (
+        u.type === "heavy" &&
+        u.movedSteps === 2 &&
+        board.features.some(
+          (f) => f.q === u.q && f.r === u.r && f.movement === "difficult",
+        )
+      )
+        u.movedSteps = 1;
+    }
+  }
+  return s;
+}
 export function readSave(storage) {
   for (let key of ["rome.1", "rome.backup"])
     try {
       const raw = storage.getItem(key);
       if (raw)
         return {
-          state: validate(JSON.parse(raw)),
+          state: restore(JSON.parse(raw)),
           backup: key.endsWith("backup"),
         };
     } catch {}
@@ -246,7 +282,13 @@ export function writeSave(storage, s) {
     return false;
   }
 }
-function closeBattle(s, map) {
+function objectiveText(s) {
+  const order = theaterOrder(s);
+  return order.title + " · " + order.effect;
+}
+function closeBattle(s, map, events) {
+  const previouslySecured = theaterOrder(s).complete;
+  const cover = s.session.cover === true;
   const b = s.session.battle.battle,
     win = b.outcome === "attacker",
     town = map.sites[s.target],
@@ -288,6 +330,10 @@ function closeBattle(s, map) {
   }
   s.report = {
     distinction,
+    cover,
+    escort: b.units.some(
+      (u) => u.side === "attacker" && u.type === "medium" && alive(u),
+    ),
     chapter: s.chapter,
     target: s.target,
     lost,
@@ -297,6 +343,48 @@ function closeBattle(s, map) {
     day: s.day,
   };
   s.record.push(s.report);
+  // Derive progress from confirmed captures, and resolve one-time rewards once.
+  const secured = theaterOrder(s).complete;
+  const orderEarned = win && secured && !previouslySecured;
+  if (orderEarned) {
+    s.fame += 25;
+    switch (s.chapter) {
+      case 0:
+        s.supply = Math.min(20, s.supply + 3);
+        break;
+      case 1:
+        s.gold += 30;
+        s.supply = Math.min(20, s.supply + 2);
+        break;
+      case 2:
+        if (s.target === 3) s.gold += 45;
+        else s.morale = Math.min(100, s.morale + 18);
+        break;
+      case 4:
+        if (s.roster.length < 8) levy(s, "medium");
+        else s.gold += 23;
+        break;
+      case 11:
+        s.fame += 100;
+        s.morale = Math.min(100, s.morale + 20);
+        break;
+    }
+  }
+  if (win && secured) {
+    if (s.chapter === 8)
+      for (const u of s.roster)
+        if (u.type === "heavy") u.hp = Math.min(capacity(u), u.hp + 1);
+    if (s.chapter === 9) s.supply = Math.min(20, s.supply + 1);
+  }
+  s.report.orderEarned = orderEarned;
+  s.report.gold = s.gold - old;
+  // Keep the final exchange for immediate presentation only, never duplicate
+  // hundreds of event arrays in the persistent campaign chronicle.
+  s.report = {
+    ...s.report,
+    events,
+    objective: orderEarned ? objectiveText(s) : null,
+  };
   s.phase = "report";
 }
 export function advise(t) {
@@ -316,14 +404,16 @@ export function advise(t) {
     const stats = UNIT_STATS[u.type];
     if (p.command >= 2)
       for (const a of attackableUnits(b, u.id)) {
-        let e = enemies.find((v) => v.id === a.unitId);
+        const e = enemies.find((v) => v.id === a.unitId);
+        const hit = attackPreview(b, u.id, e.id);
         options.push({
           score:
             30 +
-            stats.attack +
-            6 -
-            e.strength +
-            (u.movedSteps >= 2 && u.type === "heavy" ? 4 : 0),
+            hit.damage +
+            (hit.damage === e.strength ? 8 : 0) -
+            hit.counter * 2 -
+            (hit.counter >= u.strength ? 8 : 0) +
+            (e.type === "heavy" ? 1 : 0),
           action: { type: "attack", unitId: u.id, targetUnitId: e.id },
         });
       }
@@ -333,7 +423,14 @@ export function advise(t) {
           gain = Math.min(...enemies.map((e) => hexDistance(e, u))) - d;
         if (gain <= 0) continue;
         options.push({
-          score: gain + (d <= stats.range ? 10 : 0) + stats.attack - d,
+          score:
+            gain +
+            (d <= stats.range ? 10 : 0) +
+            stats.attack -
+            d +
+            (cell.charge && d === 1 ? 4 : 0) +
+            (u.type === "light" && d === 2 ? 3 : 0) -
+            (d === 1 && p.command < 3 ? 8 : 0),
           action: { type: "move", unitId: u.id, q: cell.q, r: cell.r },
         });
       }
@@ -360,15 +457,33 @@ async function apply(s, a, map, field) {
       model: s.model,
     });
     retry.gold += Math.floor(s.chapter / 4) * 34;
-    retry.supply = Math.min(12, 7 + s.perks[1]);
+    retry.supply = Math.min(
+      15,
+      Math.min(12, 7 + s.perks[1]) + savedGrain(retry),
+    );
     return retry;
   }
   if (s.phase === "battle") {
     const cmd = action === "delegate" ? advise(s.session.battle) : a;
+    const prior = s.session.battle.sequence;
     const res = await actCampaign(s.session, cmd);
     check(res.accepted, res.reason);
     s.session = res.session;
-    if (s.session.battle.battle.outcome) closeBattle(s, map);
+    const events = s.session.battle.events.filter((e) => e.seq > prior);
+    const board = s.session.battle.battle;
+    if (
+      s.chapter === 8 &&
+      events.some(
+        (e) =>
+          e.type === "unit-moved" &&
+          e.side === "attacker" &&
+          board.features.some(
+            (f) => f.q === e.q && f.r === e.r && f.type === "wood",
+          ),
+      )
+    )
+      s.session.cover = true;
+    if (board.outcome) closeBattle(s, map, events);
     return s;
   }
   if (action === "ack" && s.phase === "report") {
@@ -389,7 +504,7 @@ async function apply(s, a, map, field) {
     s.startFame = s.fame;
     s.held = [0];
     s.day = 1;
-    s.supply = Math.min(12, 6 + s.perks[1]);
+    s.supply = Math.min(15, Math.min(12, 6 + s.perks[1]) + savedGrain(s));
     s.morale = Math.min(100, s.morale + 24);
     s.gold = Math.min(160, s.gold + 48);
     s.target = 1;
@@ -451,18 +566,25 @@ async function apply(s, a, map, field) {
         model: s.model,
       });
       s.session.reinforced = reinforced;
+      s.session.edition = 2;
+      const secured = theaterOrder(s).complete;
+      s.session.battle.tactic = commander(s.chapter);
+      s.session.battle.ferriesCut = s.chapter === 7 && secured;
       const t = s.session.battle,
         p = t.players.attacker;
       p.supply += s.stance === 0 ? 1 : s.stance === 2 ? -1 : 0;
       p.momentum = Math.min(
         4,
-        (s.stance === 1 ? 1 : 0) + Math.floor(s.perks[2] / 2),
+        (s.stance === 1 ? 1 : 0) +
+          Math.floor(s.perks[2] / 2) +
+          (s.chapter === 6 && secured ? 2 : 0),
       );
       p.command = Math.min(
         6,
         4 +
           Number(s.held.some((i) => i && map.sites[i].kind === 4)) +
-          Number(s.perks[2] > 0),
+          Number(s.perks[2] > 0) +
+          Number(s.chapter === 3 && secured),
       );
       for (const u of t.battle.units)
         if (u.side === "attacker") {
@@ -522,7 +644,7 @@ export async function openGame({ theater, field, state, operations = [] }) {
   });
   const maps = engine.n.sequence.prepare(theater),
     fields = engine.n.sequence.prepare(field);
-  let current = validate(clone(state ?? begin())),
+  let current = restore(clone(state ?? begin())),
     world = (await maps.run({ chapter: current.chapter })).map,
     busy = false;
   engine.installKit(
