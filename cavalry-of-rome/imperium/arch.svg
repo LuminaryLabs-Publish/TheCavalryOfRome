@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="810" height="282" viewBox="0 0 810 282">
+<defs>
+  <linearGradient id="light" x2="0" y2="1"><stop stop-color="#a02f24"/><stop offset="1" stop-color="#ffc068"/></linearGradient>
+  <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#ffe6a0"/><stop offset=".55" stop-color="#dda954"/><stop offset="1" stop-color="#84482c"/></linearGradient>
+  <path id="facade" d="M0 257v-58h15v-28h19v-8h11v8h25v-52h12v-8h9v8h10v48h12v-26l52-29 52 29v28h16v-37h11v-10h11v10h12v70h67v55z"/>
+  <g id="tree"><path d="M0 215v60" fill="none" stroke-width="6" stroke="#3b2326"/><path d="M0 86Q-44 240 0 240Q44 240 0 86"/></g>
+  <g id="tower" fill="url(#stone)">
+    <path d="M219 281V94h97v187h-22v-95a26 26 0 0 0-52 0v95z"/>
+    <path d="M215 87h100v14H215zM217 104h98v5h-98zM218 150h100v7h-100z"/>
+    <circle cx="267" cy="128" r="14" fill="#7b3a2a" stroke="#f8d885" stroke-width="3"/>
+    <path d="M295 76h41v204h-41zM217 103h18v177h-18z"/>
+    <path d="M301 102h5v160h-5zM310 102h5v160h-5zM319 102h5v160h-5zM222 115h4v145h-4z" fill="#8f5030"/>
+  </g>
+</defs>
+<path fill="url(#light)" d="M0 0h810v282H0z"/>
+<circle fill="#ffda87" cx="405" cy="188" r="163"/>
+<circle fill="#ffebad" cx="405" cy="190" r="142"/>
+<g fill="#693028" opacity=".6"><use href="#facade"/><use href="#facade" transform="translate(810) scale(-1 1)"/></g>
+<path fill="#452426" d="M0 280v-65l72-28 64 22 77-27 103 50 42-21 36 21 55-19 75 19 43-58 76 19 77-16 90 33v70z"/>
+<g fill="#361d20"><use href="#tree" x="56" y="18"/><use href="#tree" x="101" y="48"/><use href="#tree" x="714" y="34"/><use href="#tree" x="764" y="10"/></g>
+<use href="#tower"/><use href="#tower" transform="translate(810) scale(-1 1)"/>
+<path fill="url(#stone)" d="M312 274V22h186v252h-19V170a74 74 0 1 0-148 0v104z"/>
+<path fill="#5c2d24" d="M324 31h162v30H324zM211 99h91v-3h-91z"/>
+<path fill="#ffdf8b" d="M302 73h206v12H302zM307 19h196v8H307z"/>
+<text x="405" y="54" fill="#f9d186" font-family="serif" font-weight="bold" font-size="21" text-anchor="middle" letter-spacing="9">SPQR</text>
+<path fill="#271b20" d="M0 254l201-5 124 10 168-1 181-11 136 8v27H0z"/>
+</svg>

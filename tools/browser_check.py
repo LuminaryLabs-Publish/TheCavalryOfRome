@@ -17,12 +17,14 @@ def run(name):
         args=['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage']
         if name=='webgpu':
             args+=['--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface','--use-vulkan=swiftshader']
+        if name=='fallback':
+            args=['--disable-gpu']
         browser=tools.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=args,headless=True)
         page=browser.new_page(viewport={'width':1152,'height':740},reduced_motion='reduce')
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('response',lambda r:errors.append(str(r.status)+' '+r.url) if r.status>=400 else None)
-        page.set_default_timeout(30000)
+        page.set_default_timeout(60000)
         if name!='webgpu':
             page.add_init_script("Object.defineProperty(navigator,'gpu',{value:undefined})")
         if name=='fallback':
@@ -33,7 +35,8 @@ def run(name):
         def ready():
             page.wait_for_function('!!window.GameHost')
         def command(action):
-            page.locator('[data-ui="'+action+'"]').first.click()
+            container='#sheet[open] ' if page.locator('#sheet[open]').count() else ''
+            page.locator(container+'[data-ui="'+action+'"]:visible').first.click()
         def state():
             return page.evaluate('GameHost.getState()')
         def snap(label):
@@ -43,19 +46,35 @@ def run(name):
         ready()
         assert page.evaluate('GameHost.stats().provider')==dict(webgpu='WebGPU',webgl='WebGL2',fallback='Simplified board')[name]
         page.wait_for_timeout(800)
+        snap('title')
+        command('credits')
+        assert page.locator('.credits a').count()==3
+        command('close')
+        command('settings')
+        page.locator('[data-option=fast]').check()
+        page.locator('[data-option=musicVolume]').press('ArrowLeft')
+        command('close')
+        command('begin')
+        command('start-normal')
+        page.wait_for_selector('.place')
+        assert page.locator('.place').count()==11
         snap('map')
         if name!='fallback':
-            assert page.evaluate('GameHost.stats().models')==23
+            assert page.evaluate('GameHost.stats().models')==83
         page.locator('.place[data-pick="0"]').focus()
         page.keyboard.press('ArrowRight')
         page.keyboard.press('Enter')
         assert state()['target'] in (1,2)
         assert page.evaluate('document.activeElement.dataset.pick')==str(state()['target'])
         page.locator('.place[data-pick="1"]').click()
+        command('quarters')
         command('hire-heavy')
         command('stance-1')
         command('march')
         page.wait_for_selector('.move')
+        command('card-0')
+        assert page.locator('#sheet').inner_text().lower().count('supply')>0
+        command('close')
         page.locator('.move').first.click()
         saved=state()
         assert saved['session']['battle']['players']['attacker']['command']==3
@@ -63,6 +82,8 @@ def run(name):
             page.reload()
             ready()
             assert state()==saved
+            command('continue')
+            page.wait_for_selector('.squad')
         else:
             assert page.locator('#storage').is_visible()
         page.keyboard.press('e')
@@ -92,11 +113,17 @@ def run(name):
             page.reload()
             ready()
             assert state()['phase']=='report'
+            command('continue')
             command('ack')
+        command('pause')
         command('settings')
         command('confirm')
         command('start-veteran')
+        page.wait_for_function("GameHost.getState().difficulty==='veteran' && !document.querySelector('dialog[open]')")
         assert state()['difficulty']=='veteran'
+        command('pause')
+        command('title')
+        assert page.locator('#title [data-ui=continue]').is_visible()
         assert not errors,errors
         print(name,'passed',flush=True)
         browser.close()

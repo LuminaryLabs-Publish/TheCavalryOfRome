@@ -1,3 +1,14 @@
+import { createSound } from "./sound.mjs";
+import {
+  emblem,
+  seal,
+  smallBanner,
+  esc,
+  triumph,
+  titleArt,
+} from "./interface.mjs";
+import { theaterOrder } from "./war.mjs";
+import { attackPreview } from "../tactical/hex-combat.mjs";
 import { capacity } from "./campaign.mjs";
 import { mission, guardedRoad } from "./war.mjs";
 import {
@@ -52,6 +63,11 @@ const roman = [
   "XII",
 ];
 const settings = {
+  fast: false,
+  ambience: true,
+  musicVolume: 0.55,
+  effectsVolume: 0.75,
+  ambienceVolume: 0.55,
   motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
   detail: innerWidth > 720,
   music: true,
@@ -72,11 +88,36 @@ let game,
   active,
   choices = {},
   locked = false,
-  timer,
-  music = new Audio(new URL("march.mp3", import.meta.url)),
-  ctx;
-music.volume = 0.28;
-music.loop = true;
+  atTitle = true,
+  hasSave = false,
+  returnTo = "",
+  timer;
+const sound = createSound(settings);
+const title = $("title");
+function syncScene(view = "") {
+  const name =
+    view ||
+    (atTitle
+      ? "title"
+      : s.phase === "lost"
+        ? "defeat"
+        : s.phase === "victory"
+          ? "triumph"
+          : s.phase === "battle"
+            ? "battle"
+            : s.phase === "chapter"
+              ? "camp"
+              : s.phase === "report" && !s.report.win
+                ? "defeat"
+                : s.morale <= 30 ||
+                    s.day >= (s.difficulty === "normal" ? 15 : 10)
+                  ? "tension"
+                  : "march");
+  sound.setScene(
+    name,
+    map.weather === "sun" && map.biome === "coast" ? "coast" : map.weather,
+  );
+}
 const note = (msg) => {
   clearTimeout(timer);
   $("notice").textContent = msg;
@@ -122,30 +163,6 @@ const stat = (label, n) =>
   "</small><span>" +
   n +
   "</span></div>";
-function audio() {
-  if (settings.music && music.paused) music.play().catch(() => {});
-  if (!settings.music) music.pause();
-  if (settings.sound && window.AudioContext) {
-    ctx ??= new AudioContext();
-    if (ctx.state === "suspended") ctx.resume();
-  }
-}
-function cue(strike = false) {
-  if (!ctx || !settings.sound) return;
-  const t = ctx.currentTime;
-  for (let f of strike ? [126, 971, 2131] : [241]) {
-    const osc = ctx.createOscillator(),
-      vol = ctx.createGain();
-    osc.type = f === 126 ? "triangle" : "sine";
-    osc.frequency.setValueAtTime(f, t);
-    osc.frequency.exponentialRampToValueAtTime(f * 0.4, t + 0.125);
-    vol.gain.setValueAtTime(f > 500 ? 0.027 : 0.109, t);
-    vol.gain.exponentialRampToValueAtTime(0.0001, t + (strike ? 0.26 : 0.085));
-    osc.connect(vol).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.29);
-  }
-}
 function eventSummary(event) {
   const label = (id) => {
     const unit = b.units.find((a) => a.id === id);
@@ -190,137 +207,219 @@ function status() {
       stat("Denarii", s.gold) +
       stat("Supply", s.supply) +
       stat("Morale", s.morale + "%");
+  document.body.classList.toggle("engaged", !!b);
   $("heading").innerHTML =
-    "<small>" +
-    (b
-      ? "Engagement · " + map.region
-      : "Campaign " + roman[s.chapter] + " / XII · " + map.region) +
-    "</small><h1>" +
+    seal +
+    "<span><small>" +
+    roman[s.chapter] +
+    " · " +
+    map.region +
+    "</small><strong>" +
     (b ? map.names[s.target] : map.title) +
-    "</h1><span>" +
-    (b
-      ? "Bonus · " + mission(s.chapter, s.target)[0]
-      : map.weather[0].toUpperCase() +
-        map.weather.slice(1) +
-        " · " +
-        s.held.length +
-        " of 11 held") +
-    "</span>";
-  $("key").innerHTML = b
-    ? '<i class="red"></i>Rome<i></i>Enemy<i class="open"></i>Selected'
-    : '<i class="red"></i>Roman<i class="open"></i>Open<i></i>Enemy';
+    "</strong></span>";
+  const order = theaterOrder(s),
+    secured = s.held.length - 1;
+  const objective =
+    secured >= map.quota
+      ? "Take " + map.names[10]
+      : "Hold " +
+        Math.min(secured, map.quota) +
+        "/" +
+        map.quota +
+        "  ·  " +
+        map.names[10];
+  $("key").innerHTML =
+    btn(
+      "objective",
+      emblem("journal") +
+        "<span>" +
+        (b ? "Bonus · " + mission(s.chapter, s.target)[0] : objective) +
+        "</span>",
+      "objective",
+      false,
+      "Open war journal",
+    ) + btn("center", emblem("focus"), "center", false, "Center selection");
+  $("key")
+    .querySelector(".center")
+    .setAttribute("aria-label", "Center selection");
+  if (!b && order.complete) $("key").querySelector("span").textContent += "  ✦";
 }
 function strategic() {
-  const p = map.sites[s.target],
-    mode = route(s, p.i),
+  const v = map.sites[s.target],
+    mode = route(s, s.target),
     ready = mode === "Open",
-    won = mode === "Roman",
-    needed = Math.max(0, map.quota + 1 - s.held.length);
-  let lead = won
-    ? "This province supplies the column."
-    : mode === "Guarded"
-      ? "Take " + needed + " more provinces to besiege the capital."
-      : mode === "Isolated"
-        ? "Take a connected province to open this road."
-        : "Victory grants " + benefits[p.kind].toLowerCase() + ".";
-  const threat = guardedRoad(s);
-  if (ready)
-    lead += " " + mission(s.chapter, p.i)[0] + " for 12 extra denarii.";
-  const roster = ranks
-    .map((rank) =>
-      btn(
-        "hire-" + rank,
-        "<b>" +
-          s.roster.filter((r) => r.type === rank).length +
-          "</b>" +
-          names[rank] +
-          "<br><small>+ " +
-          prices[rank] +
-          "</small>",
-        "",
-        s.roster.length >= 8 || s.gold < prices[rank],
-        "Recruit " + names[rank] + " for " + prices[rank] + " denarii",
+    missing = Math.max(0, map.quota + 1 - s.held.length),
+    owned = mode === "Roman";
+  const threat = guardedRoad(s),
+    total =
+      v.foes + Number(threat === s.target) + Number(s.difficulty === "veteran");
+  const info = ready
+    ? total + " defenders · " + benefits[v.kind]
+    : owned
+      ? "Roman territory"
+      : mode === "Guarded"
+        ? "Take " + missing + " more provinces"
+        : "Take an adjacent province";
+  const order = theaterOrder(s);
+  const selected = order.sites.includes(s.target);
+  const first = s.chapter === 0 && !s.record.length;
+  const help = !ready
+    ? ""
+    : threat === s.target
+      ? map.leader + " sent a reserve here."
+      : selected && !order.complete
+        ? order.title + " · " + order.progress
+        : first
+          ? "Choose a gold flag, then march."
+          : mission(s.chapter, v.i)[0] + " · +12 denarii";
+  const goal = ready
+    ? s.supply && s.roster.length
+      ? "March on " + v.name
+      : "Visit camp"
+    : owned
+      ? "Held by Rome"
+      : "Road closed";
+  return (
+    '<section class="strategic">' +
+    btn(
+      "intel",
+      smallBanner(roman[s.chapter]) +
+        "<span><strong>" +
+        v.name +
+        "</strong><span>" +
+        info +
+        "</span><em>" +
+        (ready ? help : "View orders") +
+        "</em></span>",
+      "portrait",
+      false,
+      "Review orders",
+    ) +
+    '<div class="stance"><div class="group">' +
+    formations
+      .map((item, i) =>
+        btn(
+          "stance-" + i,
+          item,
+          s.stance === i ? "on" : "",
+          false,
+          stanceNotes[i],
+        ),
+      )
+      .join("") +
+    "</div><p>" +
+    stanceNotes[s.stance] +
+    "</p></div>" +
+    btn(
+      "quarters",
+      emblem("camp") + "Camp <small>" + s.roster.length + "/8</small>",
+      "camp",
+    ) +
+    '<div class="commit">' +
+    btn(
+      s.supply && s.roster.length ? "march" : "supply",
+      goal,
+      "primary",
+      !ready,
+    ) +
+    (ready ? "<small>1 day &nbsp; · &nbsp; 1 supply</small>" : "") +
+    "</div></section>"
+  );
+}
+function quarters() {
+  const troops = s.roster
+    .map((r) =>
+      row(
+        "<strong>" + names[r.type] + (r.wins >= 3 ? " ★" : "") + "</strong>",
+        r.hp + "/" + capacity(r) + " strength · " + (r.wins || 0) + " wins",
       ),
     )
     .join("");
-  const strain = s.roster.reduce((v, u) => v + capacity(u) - u.hp, 0);
-  const go = !s.supply
-    ? "Rest to refill supply"
-    : !s.roster.length
-      ? "Recruit a formation"
-      : ready
-        ? "March on " + p.name
-        : mode === "Roman"
-          ? "Choose a frontier"
-          : "Road closed";
-  return (
-    block(
-      "Chapter objective",
-      "<p>Take <strong>" +
-        map.quota +
-        " provinces</strong>, then capture <strong>" +
-        map.names[10] +
-        "</strong>.</p>" +
-        (threat === -1
-          ? ""
-          : '<p class="minor">' +
-            map.leader +
-            " reinforces " +
-            map.names[threat] +
-            " today. +1 defender.</p>") +
-        '<div class="seals">' +
-        Array.from(
-          { length: map.quota },
-          (_, j) =>
-            '<i class="' + (j + 1 < s.held.length ? "won" : "") + '"></i>',
-        ).join("") +
-        "</div>",
-      "intro",
-    ) +
-    '<div class="block town">' +
-    row("<h2>" + p.name + "</h2>", '<span class="tag">' + mode + "</span>") +
+  const hire = ranks
+    .map((rank) =>
+      btn(
+        "hire-" + rank,
+        names[rank] + "<small>" + prices[rank] + " denarii</small>",
+        "",
+        s.roster.length >= 8 || s.gold < prices[rank],
+      ),
+    )
+    .join("");
+  modal(
+    "Column at camp",
     "<p>" +
-    (won
-      ? "Roman ground"
-      : p.foes +
-        Number(threat === p.i) +
-        (s.difficulty === "veteran" ? 1 : 0) +
-        " enemy formations · " +
-        traits[p.kind]) +
-    '</p><p class="minor">' +
-    lead +
-    "</p></div>" +
-    block(
-      "Your column · " +
-        s.roster.length +
-        " / 8" +
-        (s.roster.some((u) => u.wins >= 3)
-          ? " · " + s.roster.filter((u) => u.wins >= 3).length + " veteran"
-          : ""),
-      '<div class="roster">' +
-        roster +
-        '</div><div class="minor">Recruit with denarii · ' +
-        (strain ? strain + " strength missing" : "Full strength") +
-        "</div>",
-      "recruits",
-    ) +
-    block(
-      "March formation",
-      '<div class="group">' +
-        formations
-          .map((x, i) => btn("stance-" + i, x, s.stance === i ? "on" : ""))
-          .join("") +
-        '</div><p class="minor">' +
-        stanceNotes[s.stance] +
-        "</p>",
-    ) +
-    '<div class="footer">' +
-    row(
-      btn("rest", "Rest a day", "link"),
-      '<span class="minor">+3 supply · +2 strength</span>',
-    ) +
-    btn("march", go, "primary", !ready || !s.roster.length || !s.supply) +
-    '<div class="minor" style="text-align:center">March costs 1 day and 1 supply</div></div>'
+      s.roster.length +
+      " of 8 formations · " +
+      s.gold +
+      " denarii</p>" +
+      block("Recruit", '<div class="roster">' + hire + "</div>") +
+      block("Survivors", troops || "<p>Recruit before you march.</p>") +
+      "<p>Rest for 3 supply, up to 2 strength per formation, 5 morale and " +
+      (5 + s.held.length) +
+      " denarii.</p>" +
+      btn("rest", "Rest one day", "primary"),
+    true,
+    "quarters",
+  );
+}
+function intel() {
+  const p = map.sites[s.target],
+    open = route(s, s.target) === "Open",
+    order = theaterOrder(s);
+  modal(
+    p.name + " · " + traits[p.kind],
+    "<p>" +
+      (open
+        ? "Win " +
+          benefits[p.kind] +
+          ". " +
+          mission(s.chapter, p.i)[0] +
+          " for 12 bonus denarii."
+        : route(s, s.target) === "Roman"
+          ? "This province supplies your column."
+          : "Control a linked province and meet the capital objective to advance.") +
+      "</p>" +
+      block(
+        order.title,
+        "<p>" +
+          esc(order.goal) +
+          " " +
+          esc(order.progress) +
+          "</p><p>" +
+          esc(order.effect) +
+          "</p>",
+      ) +
+      block(
+        "Opposition · " + map.leader,
+        "<p>" + esc(order.doctrine) + " " + esc(order.counter) + "</p>",
+      ) +
+      btn("close", "Return to command", "primary"),
+  );
+}
+function doctrine(i) {
+  const p = s.session.battle.players.attacker,
+    card = p.hand[i],
+    d = DOCTRINE_DEFS[card.type];
+  const ok = dispatchMultiplayerAction(s.session.battle, "attacker", {
+    type: "play-doctrine",
+    instanceId: card.instanceId,
+  }).accepted;
+  const why = p.doctrinePlayed
+    ? "Doctrine already played this turn."
+    : p.supply < d.cost
+      ? "Insufficient supply."
+      : "Requirements unmet or resource already full.";
+  modal(
+    d.title,
+    "<p>" +
+      d.description +
+      "</p><p>" +
+      d.cost +
+      " supply · " +
+      p.supply +
+      " available</p>" +
+      (!ok ? "<p>" + why + "</p>" : "") +
+      btn("play-" + i, "Issue doctrine", "primary", !ok),
   );
 }
 function tactics() {
@@ -341,89 +440,238 @@ function tactics() {
   const hand = p.hand
     .map((card, i) => {
       let d = DOCTRINE_DEFS[card.type];
+      const legal = ok({ type: "play-doctrine", instanceId: card.instanceId });
       return btn(
         "card-" + i,
-        "<b>" +
-          d.title +
-          "</b><span>" +
-          d.description +
-          "</span><small>" +
-          d.cost +
-          " supply</small>",
-        "card",
-        !ok({ type: "play-doctrine", instanceId: card.instanceId }),
+        "<b>" + d.title + "</b><small>" + d.cost + " supply</small>",
+        legal ? "card" : "card spent",
+        false,
+        d.description,
       );
     })
     .join("");
-  const history = t.events.map(eventSummary).filter(Boolean).slice(-3);
-  const st = UNIT_STATS[u.type],
-    hint = !p.command
-      ? "End your turn to refresh Command."
-      : choices.targets.length
-        ? "Strike a red-ringed enemy for 2 Command."
-        : choices.moves.length
-          ? "Move to a diamond for 1 Command. Select a blue unit to inspect it."
-          : "Select another red formation or end your turn.";
+  const target = choices.targets[0],
+    forecast = target && attackPreview(b, u.id, target.unitId);
+  const hint = !p.command
+    ? "End your turn for new orders."
+    : forecast
+      ? preview(forecast)
+      : choices.moves.length
+        ? u.type === "heavy" && choices.moves.some((c) => c.charge)
+          ? "Double chevron · ride two hexes to charge."
+          : "Choose a diamond to move · 1 Command."
+        : "Select the next unit or end your turn.";
   return (
-    '<div class="block">' +
-    row("<small>Roman formation</small>", btn("next", "Next ↻", "link")) +
-    "<h3>" +
-    u.label +
-    " · " +
-    u.strength +
-    "/" +
-    u.maxStrength +
-    (u.maxStrength > 6 ? " ★" : "") +
-    '</h3><p class="minor">Morale ' +
-    u.morale +
-    " · Move " +
-    st.move +
-    " · Range " +
-    st.range +
-    " · Attack " +
-    st.attack +
-    "</p><p>" +
-    hint +
-    "</p></div>" +
+    '<section class="tactics"><div class="formation">' +
+    btn(
+      "unitinfo",
+      "<strong>" +
+        esc(u.label) +
+        " · " +
+        u.strength +
+        "/" +
+        u.maxStrength +
+        '</strong><span id="forecast">' +
+        hint +
+        "</span>",
+      "identity",
+    ) +
+    btn(
+      "next",
+      emblem("next") + "<span>Next</span>",
+      "next",
+      false,
+      "Next formation (N)",
+    ) +
+    "</div>" +
     '<div class="actions">' +
     btn("rally", "Rally · 1", "", !ok({ type: "rally", unitId: u.id })) +
     btn("surge", "Surge · 2", "", !ok({ type: "surge" })) +
-    btn("delegate", "Delegate order") +
+    btn("delegate", "Delegate", "", "", "Issue one suggested order") +
     "</div>" +
-    (history.length
-      ? '<div class="signals" role="log">' + history.join("<br>") + "</div>"
-      : "") +
-    block(
-      p.doctrinePlayed ? "Doctrine used" : "Doctrine · one per turn",
-      '<div class="cards">' + hand + "</div>",
-      "recruits",
-    ) +
-    '<div class="footer">' +
-    row(
-      btn("retreat", "Withdraw", "link"),
-      '<span class="minor">' +
-        friendly.length +
-        " Roman · " +
-        b.units.filter((a) => a.side === "defender" && alive(a)).length +
-        " enemy</span>",
-    ) +
+    '<div class="cards">' +
+    hand +
+    '</div><div class="conclude">' +
+    btn("retreat", "Withdraw", "link") +
     btn("end", "End turn", "primary") +
-    "</div>"
+    "</div></section>"
   );
 }
-function modal(title, body, closable = true) {
+function preview(v) {
+  return (
+    (v.charge ? "Charge" : "Strike") +
+    " · " +
+    v.damage +
+    " damage · " +
+    v.counter +
+    " return"
+  );
+}
+function unitInfo() {
+  const st = UNIT_STATS[u.type],
+    events = s.session.battle.events
+      .map(eventSummary)
+      .filter(Boolean)
+      .slice(-6);
+  modal(
+    esc(u.label),
+    "<p>" +
+      u.strength +
+      "/" +
+      u.maxStrength +
+      " strength · " +
+      u.morale +
+      " morale · " +
+      st.move +
+      " movement · " +
+      st.range +
+      " range · " +
+      st.attack +
+      " attack</p>" +
+      block(
+        "Latest orders",
+        events.map((x) => "<p>" + esc(x) + "</p>").join("") ||
+          "<p>Your command opens the battle.</p>",
+      ) +
+      btn("close", "Return to battle", "primary"),
+  );
+}
+function modal(name, content, closable = true, kind = "") {
+  const prev = sheet.open ? sheet.dataset.kind : "";
+  if (prev === "pause" && kind !== "pause") returnTo = "pause";
+  if (kind === "pause") returnTo = "";
+  sheet.dataset.kind = kind;
+  sheet.dataset.closable = String(closable);
   sheet.innerHTML =
     row(
-      "<small>SPQR · " + map.region + "</small>",
-      closable ? btn("close", "Close ×", "link") : "",
+      "<small>SPQR &nbsp; · &nbsp; " +
+        (atTitle ? "Rome" : map.region) +
+        "</small>",
+      closable ? btn("close", "Close " + emblem("close"), "link") : "",
     ) +
-    "<h2>" +
-    title +
+    '<h2 id="sheet-title">' +
+    name +
     "</h2>" +
-    body;
+    content;
   if (!sheet.open) sheet.showModal();
-  sheet.querySelector("button")?.focus({ preventScroll: true });
+  sheet.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
   sheet.scrollTop = 0;
+  syncScene(
+    kind === "credits"
+      ? "credits"
+      : kind === "quarters" || kind === "pause"
+        ? "camp"
+        : "",
+  );
+}
+function closeSheet() {
+  if (sheet.dataset.closable === "false") return;
+  if (returnTo === "pause") {
+    pause();
+    return;
+  }
+  sheet.close();
+  syncScene();
+  if (!atTitle) report();
+}
+function pause() {
+  modal(
+    "Campaign paused",
+    btn("close", "Resume", "primary") +
+      btn("records", "War journal") +
+      btn("manual", "Field manual") +
+      btn("settings", "Settings") +
+      btn("credits", "Credits") +
+      btn("title", "Return to title", "link") +
+      '<p class="minor">' +
+      ($("storage").hidden
+        ? "Orders saved on this device."
+        : "Progress is temporary until this tab closes.") +
+      "</p>",
+    true,
+    "pause",
+  );
+}
+function credits() {
+  modal(
+    "Credits",
+    '<div class="credits">' +
+      seal +
+      "<h3>The Cavalry of Rome</h3>" +
+      block("Game design &amp; production", "Luminary Labs") +
+      block(
+        "Original score",
+        "Instrumental music generated with OpenAI Sound<br>Environment and effects · Luminary Labs · Web Audio",
+      ) +
+      block(
+        "Runtime and graphics",
+        "NexusEngine 0.0.7 · Luminary Labs · MIT<br>Three.js · three.js authors · MIT",
+      ) +
+      block(
+        "Lettering",
+        "Cormorant Garamond · Cormorant Project Authors · SIL OFL 1.1",
+      ) +
+      '<div class="licenses">' +
+      [
+        ["NexusEngine", "vendor/NexusEngine.LICENSE"],
+        ["Three.js", "vendor/Three.LICENSE"],
+        ["Cormorant", "imperium/Cormorant-OFL.txt"],
+      ]
+        .map(([n, p]) => '<a download href="./' + p + '">' + n + " license</a>")
+        .join("") +
+      "</div><h3>Thank you for playing</h3><p class=minor>With thanks to the open-source contributors behind our tools.</p></div>" +
+      btn("close", atTitle ? "Back to title" : "Return", "primary"),
+    true,
+    "credits",
+  );
+}
+function newCampaign() {
+  modal(
+    hasSave ? "Start a new war?" : "The Sabine Road",
+    "<p>" +
+      (hasSave
+        ? "Selecting a difficulty replaces this campaign."
+        : theaters[0].brief) +
+      "</p>" +
+      btn(
+        "start-normal",
+        "Standard<small>18 days per theater</small>",
+        "primary",
+      ) +
+      btn("start-veteran", "Veteran<small>13 days and extra defenders</small>"),
+  );
+}
+function displayTitle(show) {
+  atTitle = show;
+  if (sheet.open) sheet.close();
+  returnTo = "";
+  document.body.classList.toggle("at-title", show);
+  document.querySelector("main").inert = show;
+  title.hidden = !show;
+  title.innerHTML = show ? titleArt() : "";
+  if (show) {
+    $("entry").innerHTML =
+      (hasSave
+        ? btn("continue", "Continue" + emblem("arrow"), "start") +
+          '<span class="save">' +
+          map.region +
+          " · Day " +
+          s.day +
+          " · " +
+          (s.difficulty === "normal" ? "Standard" : "Veteran") +
+          "</span>"
+        : "") +
+      btn(
+        "begin",
+        "New campaign" + (hasSave ? "" : emblem("arrow")),
+        hasSave ? "" : "start",
+      ) +
+      btn("settings", "Settings") +
+      btn("credits", "Credits");
+  }
+  scene.title?.(show);
+  scene.resize();
+  syncScene();
 }
 function report() {
   const r = s.report;
@@ -446,6 +694,7 @@ function report() {
               : "")
           : "Your survivors returned to camp. Review your strength before marching again.") +
         "</p>" +
+        (r.objective ? block("Theater order", esc(r.objective)) : "") +
         btn("ack", "Continue", "primary"),
       false,
     );
@@ -459,7 +708,8 @@ function report() {
             ? "The enemy closed the roads before your arrival."
             : "You have no troops or money left.") +
         " Keep your previous chapters and try this theater again.</p>" +
-        btn("retry", "Retry chapter", "primary"),
+        btn("retry", "Retry chapter", "primary") +
+        btn("title", "Return to title", "link"),
       false,
     );
   if (s.phase === "chapter")
@@ -481,26 +731,38 @@ function report() {
           .join(""),
       false,
     );
-  if (s.phase === "victory")
+  if (s.phase === "victory") {
+    const wins = s.record.filter((r) => r.win).length,
+      lost = s.record.reduce((n, r) => n + r.lost, 0),
+      objectives = s.record.filter((r) => r.orderEarned).length;
     modal(
       "Triumph in Rome",
-      "<p>" +
+      triumph(s, roman) +
+        "<p>" +
         map.ending +
-        "</p><h3>12 capitals · " +
+        "</p>" +
+        "<p>" +
+        (s.difficulty === "normal" ? "Standard" : "Veteran") +
+        " · " +
         s.fame +
-        " renown</h3><p>" +
-        s.record.filter((r) => r.win).length +
-        " victories across " +
-        s.record.length +
-        " battles. " +
-        s.record.reduce((a, r) => a + r.lost, 0) +
-        " formations lost.</p><small>The Cavalry of Rome · Luminary Labs</small>" +
-        btn("confirm", "Begin another war", "primary") +
-        btn("journal", "Read the chronicle"),
+        " renown · " +
+        objectives +
+        " of 12 special orders · " +
+        wins +
+        " victories · " +
+        lost +
+        " formations lost.</p>" +
+        btn("credits", "View credits", "primary") +
+        btn("records", "Read the chronicle") +
+        btn("confirm", "Begin another war") +
+        btn("title", "Return to title", "link"),
       false,
+      "triumph",
     );
+  }
 }
 function journal() {
+  const order = theaterOrder(s);
   modal(
     "War journal",
     "<small>" +
@@ -509,7 +771,20 @@ function journal() {
       map.leader +
       "</small><p>" +
       map.brief +
-      "</p><p>Renown " +
+      "</p>" +
+      block(
+        order.title + " · " + order.progress,
+        "<p>" +
+          esc(order.goal) +
+          " " +
+          esc(order.effect) +
+          "</p><p>" +
+          esc(order.doctrine) +
+          " " +
+          esc(order.counter) +
+          "</p>",
+      ) +
+      "<p>Renown " +
       s.fame +
       " · " +
       s.record.length +
@@ -549,32 +824,43 @@ function manual() {
   );
 }
 function options() {
+  const toggles = [
+    ["music", "Music", "musicVolume"],
+    ["sound", "Command effects", "effectsVolume"],
+    ["ambience", "Ambience", "ambienceVolume"],
+    ["detail", "High detail and shadows"],
+    ["motion", "Camera and weather motion"],
+    ["fast", "Fast orders"],
+  ];
   modal(
     "Settings",
-    ["music", "sound", "detail", "motion"]
+    toggles
       .map(
-        (k, i) =>
-          "<label>" +
-          [
-            "Campaign music",
-            "Order sounds",
-            "Fine shadows",
-            "Camera and weather motion",
-          ][i] +
+        ([k, label, slider]) =>
+          '<div class="option"><label>' +
+          label +
           '<input type="checkbox" data-option="' +
           k +
           '" ' +
           (settings[k] ? "checked" : "") +
-          "></label>",
+          "></label>" +
+          (slider
+            ? '<input aria-label="' +
+              label +
+              ' level" type="range" min="0" max="100" value="' +
+              Math.round(settings[slider] * 100) +
+              '" data-option="' +
+              slider +
+              '">'
+            : "") +
+          "</div>",
       )
       .join("") +
-      '<p class="minor">Autosave is local to this browser. ' +
+      '<p class="minor">' +
       scene.stats().provider +
-      " · " +
-      s.difficulty +
-      "</p>" +
-      btn("confirm", "New campaign") +
-      '<a href="./multiplayer/index.html">Standalone multiplayer</a><a href="./legacy.html">Legacy campaign</a>',
+      " · Autosaves stay in this browser.</p>" +
+      (atTitle ? "" : btn("confirm", "New campaign")) +
+      '<div class="licenses"><a href="./multiplayer/index.html">Standalone multiplayer</a><a href="./legacy.html">Legacy campaign</a></div>',
   );
 }
 function backupView() {
@@ -587,7 +873,8 @@ function backupView() {
         const node = document.createElement("button");
         node.dataset.pick = id;
         node.className = cls;
-        node.textContent = text;
+        if (cls.includes("place")) node.append(document.createElement("i"));
+        node.append(String(text));
         node.style.cssText =
           "left:" +
           (50 + x * 5.5) +
@@ -602,7 +889,7 @@ function backupView() {
           put(
             p.x,
             p.z + (p.i === 5 || p.i === 9 ? 0.6 : 0) * (map.id % 2 ? -1 : 1),
-            p.name,
+            p.name + (p.i === 10 ? " ✦" : ""),
             "place " + route(s, p.i) + (s.target === p.i ? " selected" : ""),
             p.i,
           ),
@@ -616,7 +903,9 @@ function backupView() {
           .forEach((a) =>
             put(
               ...point(a),
-              a.strength,
+              { heavy: "C", medium: "L", light: "S" }[a.type] +
+                " " +
+                a.strength,
               "squad " +
                 a.side +
                 (u.id === a.id ? " selected" : "") +
@@ -633,7 +922,7 @@ function backupView() {
     resize() {},
   };
 }
-async function paint() {
+async function paint(events = []) {
   map = game.getMap();
   b = s.session?.battle.battle;
   const pickBefore = document.activeElement?.dataset.pick,
@@ -642,7 +931,7 @@ async function paint() {
   status();
   panel.innerHTML = b ? tactics() : strategic();
   try {
-    await scene.show(s, map, choices);
+    await scene.show(s, map, { ...(b ? choices : {}), events });
   } catch (err) {
     console.error(err);
     scene = backupView();
@@ -659,7 +948,40 @@ async function paint() {
       .querySelector('[data-ui="' + prior + '"]')
       ?.focus({ preventScroll: true });
   panel.scrollTop = offset;
-  report();
+  if (b) {
+    for (const move of choices.moves) {
+      const el = root.querySelector(
+        '[data-pick="cell:' + key(move.q, move.r) + '"]',
+      );
+      if (!el) continue;
+      if (move.charge) {
+        el.classList.add("charge");
+        el.textContent = "»";
+        el.title = "Two hexes · charge ready on contact";
+        el.setAttribute("aria-label", el.title + " at " + key(move.q, move.r));
+      }
+    }
+    for (const target of choices.targets) {
+      const v = attackPreview(b, u.id, target.unitId);
+      const marker = [...root.querySelectorAll(".squad")].find(
+        (el) => el.dataset.pick === "unit:" + target.unitId,
+      );
+      if (!marker || !v) continue;
+      const forecast = preview(v);
+      marker.title = forecast;
+      marker.setAttribute(
+        "aria-label",
+        (marker.getAttribute("aria-label") || "Enemy") + " · " + forecast,
+      );
+      marker.onpointerenter = marker.onfocusin = () => {
+        $("forecast").textContent = forecast;
+      };
+    }
+  }
+  if (!atTitle) {
+    syncScene();
+    report();
+  }
 }
 async function act(a) {
   if (locked) return;
@@ -672,6 +994,9 @@ async function act(a) {
       $("notice").textContent = "";
     }
     if (sheet.open) sheet.close();
+    hasSave = true;
+    returnTo = "";
+    if (atTitle) displayTitle(false);
     if (!writeSave(storage, s)) $("storage").hidden = false;
     if (
       a.type === "end-turn" ||
@@ -683,12 +1008,35 @@ async function act(a) {
       panel.scrollTop = 0;
     }
     const recent =
-      s.session?.battle.events.filter(
-        (e) => e.seq > (prior.session?.battle.sequence ?? 0),
-      ) ?? [];
+      prior.phase === "battle" && s.phase === "report"
+        ? s.report.events || []
+        : (s.session?.battle.events.filter(
+            (e) => e.seq > (prior.session?.battle.sequence ?? 0),
+          ) ?? []);
     const hits = recent.filter((e) => e.damage);
-    cue(hits.length || s.phase === "report");
-    await paint();
+    const cue = {
+      inspect: "standard",
+      formation: "click",
+      march: "march",
+      recruit: "recruit",
+      rest: "rest",
+      rally: "rally",
+      surge: "horn",
+      "play-doctrine": "card",
+      advance: "coin",
+      retry: "march",
+      new: "horn",
+      "end-turn": "horn",
+    }[a.type];
+    if (s.phase === "report") sound.play(s.report.win ? "win" : "defeat");
+    else if (cue) sound.play(cue);
+    await paint(recent);
+    if (a.type === "new")
+      note(
+        "Take " + map.quota + " provinces, then seize " + map.names[10] + ".",
+      );
+    if (a.type === "march" && !s.record.length)
+      note("Move a unit, then strike a marked enemy.");
     if (a.type === "recruit") note(names[a.rank] + " recruited");
     if (a.type === "rest" && s.phase === "map")
       note("Camp rested · strength and supplies restored");
@@ -704,7 +1052,7 @@ async function act(a) {
 }
 async function pick(id) {
   if (locked) return;
-  audio();
+  sound.unlock();
   if (!b) {
     panel.scrollTop = 0;
     return act({ type: "inspect", i: Number(id) });
@@ -714,7 +1062,7 @@ async function pick(id) {
     const v = b.units.find((q) => q.id === value);
     if (v.side === "attacker") {
       active = v.id;
-      cue();
+      sound.play("click");
       await paint();
       return;
     }
@@ -740,9 +1088,57 @@ async function pick(id) {
 }
 function action(id) {
   if (!id || locked) return;
-  audio();
+  sound.unlock();
   const [cmd, arg] = id.split("-");
+  if (
+    [
+      "journal",
+      "settings",
+      "help",
+      "credits",
+      "pause",
+      "unitinfo",
+      "intel",
+      "quarters",
+    ].includes(cmd)
+  )
+    sound.play("page");
+  else if (
+    [
+      "in",
+      "out",
+      "fit",
+      "close",
+      "begin",
+      "continue",
+      "card",
+      "next",
+      "center",
+    ].includes(cmd)
+  )
+    sound.play("click");
   const handlers = {
+    supply: quarters,
+    records: journal,
+    objective: journal,
+    begin: newCampaign,
+    credits,
+    pause,
+    intel,
+    unitinfo: unitInfo,
+    quarters,
+    title: () => displayTitle(true),
+    continue: async () => {
+      displayTitle(false);
+      await paint();
+    },
+    center: () => {
+      if (b) scene.focus?.(...point(u), 1.25);
+      else {
+        const p = map.sites[s.target];
+        scene.focus?.(p.x, p.z, 1.25);
+      }
+    },
     rest: () =>
       s.day === (s.difficulty === "normal" ? 18 : 13)
         ? modal(
@@ -753,12 +1149,10 @@ function action(id) {
         : act({ type: "rest" }),
     camp: () => act({ type: "rest" }),
     help: manual,
+    manual,
     journal,
     settings: options,
-    close() {
-      sheet.close();
-      report();
-    },
+    close: closeSheet,
     in: () => scene.zoom(1.2),
     out: () => scene.zoom(0.84),
     fit: () => scene.zoom(0),
@@ -768,13 +1162,7 @@ function action(id) {
         "<p>Survivors keep their wounds. Lose 21 morale and forfeit the battle.</p>" +
           btn("resign", "Confirm withdrawal", "primary"),
       ),
-    confirm: () =>
-      modal(
-        "Start over?",
-        "<p>Starting a new war replaces this campaign.</p>" +
-          btn("start-normal", "Standard · 18 days", "primary") +
-          btn("start-veteran", "Veteran · 13 days and extra defenders"),
-      ),
+    confirm: newCampaign,
     start: () => act({ type: "new", difficulty: arg }),
     advance: () => act({ type: "advance", perk: +arg }),
     hire: () => act({ type: "recruit", rank: arg }),
@@ -784,7 +1172,8 @@ function action(id) {
       const f = b.units.filter((v) => alive(v) && v.side === "attacker");
       pick("unit:" + f[(f.indexOf(u) + 1) % f.length].id);
     },
-    card: () =>
+    card: () => doctrine(+arg),
+    play: () =>
       act({
         type: "play-doctrine",
         instanceId: s.session.battle.players.attacker.hand[+arg].instanceId,
@@ -819,7 +1208,7 @@ async function boot() {
       !document.createElement("canvas").getContext("webgl2")
     )
       scene = backupView();
-    else scene = await createVista(engine, docs, root, pick, settings);
+    else scene = await createVista(engine, docs, root, pick, settings, sound);
   } catch (error) {
     console.warn("Using simplified board", error);
     scene = backupView();
@@ -831,21 +1220,31 @@ async function boot() {
   document.addEventListener("click", (e) =>
     engine.n.orders.action(e.target.closest("[data-ui]")?.dataset.ui),
   );
-  sheet.onchange = (e) => {
-    settings[e.target.dataset.option] = e.target.checked;
+  sheet.oninput = (e) => {
+    const k = e.target.dataset.option;
+    if (!Object.hasOwn(settings, k)) return;
+    settings[k] =
+      e.target.type === "range"
+        ? Number(e.target.value) / 100
+        : e.target.checked;
     try {
       storage.setItem("rome.options", JSON.stringify(settings));
     } catch {}
-    audio();
-    scene.resize();
+    document.body.classList.toggle("still", !settings.motion);
+    sound.sync();
+    if (["motion", "detail"].includes(k)) scene.resize();
   };
   sheet.oncancel = (e) => {
     e.preventDefault();
-    if (["battle", "map"].includes(s.phase)) sheet.close();
-    else report();
+    closeSheet();
   };
   document.addEventListener("keydown", (e) => {
-    if (sheet.open || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    if (atTitle || sheet.open || e.altKey || e.ctrlKey || e.metaKey || e.repeat)
+      return;
+    if (e.key === "Escape") {
+      pause();
+      return;
+    }
     if (
       e.key.startsWith("Arrow") &&
       document.activeElement?.classList.contains("place")
@@ -891,14 +1290,16 @@ async function boot() {
       action(id);
     }
   });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) music.pause();
-    else audio();
-  });
+  document.addEventListener("visibilitychange", () => sound.sync());
+  document.body.classList.toggle("still", !settings.motion);
+  hasSave = !!saved.state;
+  map = game.getMap();
+  displayTitle(true);
   await engine.n.presentation.frame();
   $("boot").hidden = true;
   if (!storage) $("storage").hidden = false;
-  if (saved.backup) note("Recovered the previous autosave");
+  if (saved.backup && hasSave)
+    $("entry").querySelector(".save").textContent += " · Recovered";
   window.GameHost = Object.freeze({
     getState: game.getState,
     stats: () => engine.n.presentation.stats(),
