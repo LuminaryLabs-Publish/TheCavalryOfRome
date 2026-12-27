@@ -3,7 +3,7 @@
  * No DOM, Three.js, clock, randomness or external dependencies. All actions are
  * immutable and driven by the existing encounter.board.cells/featureCells format.
  *
- * IMPORTANT: This module has not been wired into cavalry-of-rome/src.
+ * Shared by the Imperium campaign and multiplayer via turn-rules.mjs.
  * Troop strength represents battle pips, NOT campaign soldier counts.
  */
 
@@ -126,6 +126,7 @@ export function reachableHexes(state, unitId) {
   const stats = UNIT_STATS[unit.type];
   const features = featureMap(state);
   const visited = new Map([[hexKey(unit.q, unit.r), 0]]);
+  const paths = new Map([[hexKey(unit.q, unit.r), []]]);
   const queue = [{ q: unit.q, r: unit.r, cost: 0 }];
   while (queue.length > 0) {
     queue.sort((a, b) => a.cost - b.cost || a.q - b.q || a.r - b.r);
@@ -139,6 +140,7 @@ export function reachableHexes(state, unitId) {
       const key = hexKey(next.q, next.r);
       if (cost < (visited.get(key) ?? Infinity)) {
         visited.set(key, cost);
+        paths.set(key, [...paths.get(hexKey(current.q, current.r)), next]);
         queue.push({ ...next, cost });
       }
     }
@@ -146,7 +148,8 @@ export function reachableHexes(state, unitId) {
   visited.delete(hexKey(unit.q, unit.r));
   return [...visited].map(([key, cost]) => {
     const [q, r] = key.split(',').map(Number);
-    return { q, r, cost };
+    const path = paths.get(key);
+    return { q, r, cost, steps: path.length, path, charge: unit.type === 'heavy' && !unit.acted && path.length >= 2 };
   }).sort((a, b) => a.cost - b.cost || a.q - b.q || a.r - b.r);
 }
 
@@ -206,6 +209,15 @@ function validCommand(state, unitId, kind) {
 function rejected(state, reason) { return { accepted: false, reason, state, events: [] }; }
 function accepted(state, events) { return { accepted: true, reason: null, state, events }; }
 
+/** Forecast from the exact immutable combat resolver, including morale routing. */
+export function attackPreview(battle, unitId, targetUnitId) {
+  const result = performCombatAction(battle, { type: 'attack', unitId, targetUnitId });
+  if (!result.accepted) return null;
+  const {damage, charge} = result.events[0];
+  const counter = result.events.find(e => e.type === 'counterattacked')?.damage ?? 0;
+  return {damage, counter, charge};
+}
+
 export function performCombatAction(original, command) {
   if (!original?.units || !command?.type) return rejected(original, 'Invalid command or battle state');
   if (original.outcome) return rejected(original, 'Battle is complete');
@@ -251,9 +263,11 @@ export function performCombatAction(original, command) {
     unit.q = target.q;
     unit.r = target.r;
     unit.moved = true;
-    unit.movedSteps = target.cost;
+    // Difficult ground consumes more movement points, never more distance.
+    unit.movedSteps = target.steps;
     state.ordersRemaining -= 1;
-    const event = { type: 'unit-moved', unitId: unit.id, q: unit.q, r: unit.r, cost: target.cost };
+    const event = { type: 'unit-moved', unitId: unit.id, q: unit.q, r: unit.r, cost: target.cost,
+      steps: target.steps, path: target.path, charge: target.charge };
     turnLog(state, event);
     return accepted(state, [event]);
   }
