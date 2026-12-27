@@ -103,7 +103,7 @@ test("Nexus relief positions, UVs and sky rigs cover twelve strategic and tactic
   assert.equal(skies.size, 3);
 });
 test("normal maps have unit normals and distinct roughness fields", () => {
-  const fields = ["limestone", "swell", "hammered"].map((f) => tile(f));
+  const fields = ["limestone", "swell", "hammered"].map((f) => tile(f, 128));
   for (const { normal, roughness } of fields) {
     assert.equal(normal.length, 128 * 128 * 4);
     for (let i = 0; i < normal.length; i += 4) {
@@ -158,6 +158,7 @@ test("Tibur production library • every family has distinct structures, anchors
             "cloth",
             "leather",
             "stone",
+            "plaster",
             "wood",
             "foliage",
             "skin",

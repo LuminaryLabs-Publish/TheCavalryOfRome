@@ -57,7 +57,7 @@ export function masonry({ biome }) {
   }
   function hall(m, x, z, w, h, d, y = 0.13, c = roof) {
     const front = z + d * 0.5;
-    m.use("stone").box(wall, x, y + h / 2, z, w, h, d);
+    m.use("plaster").box(wall, x, y + h / 2, z, w, h, d);
     m.use("wood").box(
       timber,
       x,
@@ -312,7 +312,7 @@ export function masonry({ biome }) {
       m.use("metal").cone(gild, 0, 1.58, 0, 0.177, 0.237, 0.177);
     }
     if (v === 3) {
-      m.use("stone").box(wall, 0, 0.552, -0.442, 1.54, 0.844, 0.347);
+      m.use("plaster").box(wall, 0, 0.552, -0.442, 1.54, 0.844, 0.347);
       for (let i = -2; i <= 2; i++)
         m.pole(chalk, i * 0.353, 0.546, 0.106, 0.125, 0.831, 0.125);
       roofline(m, 0, 0.958, -0.184, 1.58, 0.844);
@@ -636,7 +636,7 @@ export function masonry({ biome }) {
         const a = (pi * i) / 5,
           x = 0.547 * Math.sin(a),
           z = 0.547 * Math.cos(a);
-        m.use("stone").box(wall, x, 0.63, z, 0.371, 1.004, 0.229, 0, 0, a);
+        m.use("plaster").box(wall, x, 0.63, z, 0.371, 1.004, 0.229, 0, 0, a);
         m.box(chalk, x, 1.163, z, 0.391, 0.077, 0.26, 0, 0, a);
         m.use("wood", 1).box(
           dark,
@@ -653,7 +653,7 @@ export function masonry({ biome }) {
       }
       m.use("stone").pole(grain, 0, 0.235, 0, 0.827, 0.216, 0.827);
     } else if (city) {
-      m.use("stone").box(wall, 0, 0.456, -0.221, 1.343, 0.65, 0.893);
+      m.use("plaster").box(wall, 0, 0.456, -0.221, 1.343, 0.65, 0.893);
       shrine(m, 0, -0.221, 1.04, 0.74, 0.716, 0.778);
       for (const s of sides) hall(m, s * 0.426, 0.434, 0.481, 0.624, 0.46);
     } else if (v === 0) {

@@ -11,7 +11,8 @@ const {
   smoothstep,
   mix,
 } = T;
-export const stops = [0.055, 0.18, 0.32, 0.46, 0.6, 0.74, 0.89];
+import { thresholds as stops } from "./surfaces.mjs";
+export { stops };
 // Seven derivative-filtered crossings of an eight-value linear-light ramp.
 // Scene lights already carry the provider's shadow visibility.
 class PaintedLight extends T.PhongLightingModel {
@@ -72,7 +73,8 @@ class Tempera extends T.MeshStandardNodeMaterial {
 export const response = {
   metal: [0.35, 0.39, 0.11],
   stone: [0.88, 0.02, 0.19],
-  cloth: [0.94, 0, 0.1],
+  cloth: [0.94, 0, 0.16],
+  plaster: [0.95, 0.005, 0.12],
   wood: [0.76, 0.01, 0.16],
   leather: [0.6, 0.03, 0.1],
   skin: [0.69, 0, 0.045],
@@ -92,8 +94,8 @@ export function weave(n, seed) {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       grid[i] = seed / 2147483648 - 1;
     }
-    const layer = k < 64 ? coarse : fine,
-      amp = k < 64 ? 1.14 / Math.sqrt(k) : 5.8 / Math.sqrt(k);
+    const layer = k < Math.min(64, n / 4) ? coarse : fine,
+      amp = k < Math.min(64, n / 4) ? 1.14 / Math.sqrt(k) : 5.8 / Math.sqrt(k);
     const coords = new Float32Array(n),
       ix = new Uint16Array(n);
     for (let i = 0; i < n; i++) {
@@ -148,7 +150,7 @@ export function inkStudio() {
   const atlas = new Map();
   function surface(d, options = {}) {
     const { props = false, hero = false, ...rest } = options;
-    const n = hero ? 2048 : 1024;
+    const n = hero ? d.metadata.heroResolution : d.textureResolution.width;
     if (!atlas.has(n)) atlas.set(n, weave(n, n + 311));
     const m = new Tempera({
       roughness: d.roughness,
@@ -157,20 +159,29 @@ export function inkStudio() {
       ...rest,
     });
     const flow = T.uniform(new T.Vector2());
-    const st = T.uv()
-      .mul(T.vec2(...d.uv.scale))
-      .add(flow);
+    // Soil spans multiple meshes. A shared world anchor keeps marks connected
+    // at the board boundary. Cloth and skin stay bound to each posed part.
+    const st =
+      d.metadata.grainAnchor === "world"
+        ? T.positionWorld.xz.mul(0.228)
+        : T.uv()
+            .mul(T.vec2(...d.uv.scale))
+            .add(flow);
     const a = T.texture(atlas.get(n), st),
       b = T.texture(atlas.get(n), st.mul(3.41).add(0.37));
     const r = props
       ? T.attribute("response", "vec3")
       : vec3(d.roughness, d.metalness, d.id === "soil" ? 0.3 : 0.15);
-    const pore = a.a.sub(0.5).mul(0.64).add(b.b.sub(0.5).mul(0.45));
+    // The mip chain integrates each packed octave. Attenuate the remaining
+    // high-frequency normal and albedo energy at grazing and distant views.
+    const footprint = st.fwidth().length().mul(n).toVar();
+    const fine = smoothstep(1.75, 14, footprint).oneMinus();
+    const pore = a.a.sub(0.5).mul(0.64).add(b.b.sub(0.5).mul(0.45)).mul(fine);
     const grain = a.b.sub(0.5).add(pore);
     m.colorNode = T.materialColor.rgb.mul(grain.mul(r.z).add(1));
     m.metalnessNode = r.y;
     m.roughnessNode = r.x.add(pore.mul(0.15)).clamp(0.14, 1);
-    m.normalNode = T.normalMap(vec3(a.rg, 1), T.vec2(r.z.mul(0.75)));
+    m.normalNode = T.normalMap(vec3(a.rg, 1), T.vec2(r.z.mul(0.75).mul(fine)));
     if (d.id === "sea") m.userData.flow = flow;
     return m;
   }

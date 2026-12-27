@@ -7,6 +7,10 @@ import {
   terrainGeometry,
 } from "../vendor/runtime.mjs";
 
+export const thresholds = Object.freeze([
+  0.055, 0.18, 0.32, 0.46, 0.6, 0.74, 0.89,
+]);
+export const kitResolution = 1024;
 function partTransform(p) {
   const [x, y, z] = [p.rx, p.ry, p.rz].map((a) => Math.sin(a / 2));
   const [a, b, c] = [p.rx, p.ry, p.rz].map((a) => Math.cos(a / 2));
@@ -116,7 +120,15 @@ export function climateRig({ request: { map, battle } }) {
       depthWrite: true,
       ...(texture && {
         textures: { normal: texture + "-n", roughness: texture + "-r" },
-        textureResolution: 128,
+        textureResolution: kitResolution,
+        metadata: {
+          shading: "toon",
+          bands: thresholds.length + 1,
+          thresholds,
+          heroResolution: 2048,
+          grainAnchor: id === "soil" ? "world" : "uv",
+          ink: id !== "sea" && id !== "soil",
+        },
         uv: { scale: repeat },
         normalScale: depth,
       }),
@@ -139,7 +151,7 @@ export function climateRig({ request: { map, battle } }) {
 
 // Circular sampling and integer harmonics keep the edges of each tile seamless.
 // Linear RGB tangent normals and an independent green roughness channel.
-export function tile(family, n = 128) {
+export function tile(family, n = kitResolution) {
   const wave = family === "swell",
     metal = family === "hammered";
   const heights = new Float32Array(n * n),

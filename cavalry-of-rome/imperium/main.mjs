@@ -640,7 +640,7 @@ function credits() {
       block("Game design &amp; production", "Luminary Labs") +
       block(
         "Original score",
-        "Instrumental music generated with OpenAI Sound<br>Environment and effects · Luminary Labs · Web Audio",
+        "Music, ambience and sound effects generated with OpenAI Sound<br>Editing and interactive mix · Luminary Labs",
       ) +
       block(
         "Runtime and graphics",

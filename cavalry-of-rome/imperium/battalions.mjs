@@ -2,6 +2,12 @@ import * as T from "../vendor/graphics.mjs";
 import { instanceGeometry } from "../vendor/runtime.mjs";
 import { inkHull, response } from "./ink.mjs";
 import { variantId, variantCount } from "./model-craft.mjs";
+const distant = {
+  ball: () => new T.SphereGeometry(0.5, 5, 3),
+  pole: () => new T.CylinderGeometry(0.5, 0.5, 1, 5),
+  taper: () => new T.CylinderGeometry(0.335, 0.5, 1, 6),
+  spire: () => new T.ConeGeometry(0.5, 1, 5),
+};
 const shapes = {
   box: () => new T.BoxGeometry(),
   pole: () => new T.CylinderGeometry(0.5, 0.5, 1, 7),
@@ -84,6 +90,9 @@ function pose(j, time, s) {
       yaw = breeze * 0.22 + Math.sin(time * 4.2 + s.phase) * 0.068;
       pitch = 0.095 * breeze;
       break;
+    case "crop":
+      roll = 0.087 * Math.sin(time * 3.1 + s.phase + px * 3);
+      break;
     case "leaves":
       roll = 0.037 * breeze;
       break;
@@ -113,6 +122,20 @@ function animateFormation(s, now) {
   root.rotation.set(0, a.yaw ?? 0, 0);
   root.scale.setScalar(a.scale);
   s.speed = s.strike = s.hit = s.rally = 0;
+  if (a.route) {
+    const phase = time * 0.38 + s.phase,
+      t = 0.5 - 0.5 * Math.cos(phase);
+    const k = t * (a.route.length - 1),
+      i = Math.min(a.route.length - 2, Math.floor(k)),
+      f = k - i;
+    const [x, y, z] = a.route[i],
+      [X, Y, Z] = a.route[i + 1];
+    root.position.set(x + f * (X - x), y + f * (Y - y), z + f * (Z - z));
+    root.rotation.y =
+      Math.atan2(X - x, Z - z) +
+      Math.PI * (0.5 - 0.5 * Math.tanh(8 * Math.sin(phase)));
+    s.speed = 0.75 * Math.abs(Math.sin(phase));
+  }
   if (a.model === "ship") {
     root.position.y += Math.sin(time * 2.1 + s.phase) * 0.023;
     root.rotation.z = 0.052 * Math.sin(time * 1.65 + s.phase);
@@ -221,10 +244,10 @@ export function populate(
       const world = new T.Matrix4().multiplyMatrices(root.matrix, part.matrix);
       let joint;
       if (moving) {
-        const k = info.rig;
+        const k = info.rig + "/" + info.pivot.join(",");
         if (!entity.joints.has(k))
           entity.joints.set(k, {
-            name: k,
+            name: info.rig.startsWith("crop-") ? "crop" : info.rig,
             pivot: info.pivot,
             angles: new T.Euler(),
             local: new T.Matrix4(),
@@ -249,7 +272,9 @@ export function populate(
   }
   for (const { kind, items, transforms } of batches.values()) {
     const instances = instanceGeometry(kind, transforms),
-      geom = shapes[kind]();
+      geom = (quality === 0 && !hero && distant[kind] ? distant : shapes)[
+        kind
+      ]();
     geom.setAttribute(
       "response",
       new T.InstancedBufferAttribute(

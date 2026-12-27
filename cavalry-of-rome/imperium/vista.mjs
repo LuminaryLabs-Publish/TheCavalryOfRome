@@ -1,3 +1,4 @@
+import { arrange } from "./anchors.mjs";
 import { effects, cues } from "./spectacle.mjs";
 import { panorama, overlook, frameCamera } from "./horizon.mjs";
 import { inkStudio, pigment } from "./ink.mjs";
@@ -235,11 +236,8 @@ export async function createVista(
       2.12,
     );
     filmPen.value = Math.min(2.3, 1.45 * renderer.getPixelRatio());
-    const limitX = Math.max(0.01, (battle ? 8.8 : 10.45) - span * 0.41);
-    const limitZ = Math.max(
-      0.01,
-      (battle ? 7.84 : 7.4) - (span / aspect) * 0.41,
-    );
+    const limitX = Math.max(0, (battle ? 8.8 : 9.8) - span * 0.5);
+    const limitZ = Math.max(0, (battle ? 7.6 : 6.6) - (span / aspect) * 0.55);
     pan = [clamp(pan[0], -limitX, limitX), clamp(pan[1], -limitZ, limitZ)];
     view.position.set(pan[0] + ease * 3, y, pan[1] + 13);
     view.lookAt(pan[0], 0.34, pan[1]);
@@ -251,19 +249,36 @@ export async function createVista(
     });
     view.updateProjectionMatrix();
     view.updateMatrixWorld();
-    for (const m of markers) {
-      let [x, y] = position(...m.at);
-      if (!battle && w < 580 && zoom <= 1.01) {
-        const i = Number(m.node.dataset.pick);
-        y +=
-          [0, -10, -9, -14, 0, 15, -5, -7, -10, 16, 0][i] *
-          (map.id % 2 ? -1 : 1);
-        x = clamp(
-          x,
-          4 + m.node.offsetWidth / 2,
-          w - 4 - m.node.offsetWidth / 2,
-        );
-      }
+    const fitted =
+      !battle && !atTitle && !finale && zoom <= 1.01 && markers.length;
+    const sizes = markers.map((m) => {
+      const [x, y] = position(...m.at);
+      return {
+        x,
+        y,
+        w: fitted ? m.node.offsetWidth : 0,
+        h: fitted ? m.node.offsetHeight : 0,
+      };
+    });
+    let places;
+    if (fitted) {
+      const bounds = holder.getBoundingClientRect();
+      const reserved = [...holder.querySelectorAll("#key,.camera")].map(
+        (el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.x - bounds.x + r.width / 2,
+            y: r.y - bounds.y + r.height / 2,
+            w: r.width,
+            h: r.height,
+          };
+        },
+      );
+      places = arrange(sizes, w, h, reserved);
+    }
+    for (const [i, m] of markers.entries()) {
+      const [x, y] = places?.[i] ?? [sizes[i].x, sizes[i].y];
+      m.screen = [x, y];
       m.node.style.transform =
         "translate3d(" + x + "px," + y + "px,0) translate(-50%,-50%)";
     }
@@ -291,7 +306,7 @@ export async function createVista(
       ) * skin,
     );
     renderer.setSize(holder.clientWidth, holder.clientHeight, false);
-    renderer.shadowMap.enabled = settings.detail;
+    renderer.shadowMap.enabled = settings.detail && !low;
     if (!settings.motion) {
       particles.reset(scenery);
       city?.update(0);
@@ -417,6 +432,19 @@ export async function createVista(
           p.push(V(x, height(g, x, z) + 0.04, z));
         }
         line(ground, p, 0.055, "#eed799");
+        if (i === 0 || j === 10) {
+          const route = p.slice(6, 19).map((v) => [v.x, v.y + 0.047, v.z]);
+          scenery.push({
+            model: i === 0 ? "attackermedium" : "defenderlight",
+            x: p[12].x,
+            y: p[12].y + 0.047,
+            z: p[12].z,
+            scale: 0.218,
+            yaw: Math.atan2(b.x - a.x, b.z - a.z),
+            tier: 0,
+            route,
+          });
+        }
       }
     } else {
       // Roads and impassable water appear on the same axial cells used by combat.
@@ -447,14 +475,44 @@ export async function createVista(
     adjustTerrain();
     weatherLayer();
   }
-  function ring(x, y, z, r, color, opacity = 0.93) {
-    let m = addMesh(
-      actors,
-      new T.TorusGeometry(r, 0.034, 6, 40),
-      new T.MeshBasicMaterial({ color, transparent: true, opacity }),
-    );
-    m.rotation.x = Math.PI / 2;
-    m.position.set(x, y, z);
+  // Three persistent buffers replace per-command meshes and materials.
+  const overlay = (geo, mat, capacity) => {
+    const mesh = new T.InstancedMesh(geo, mat, capacity);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    actors.add(mesh);
+    return mesh;
+  };
+  const halos = overlay(
+    new T.TorusGeometry(1, 0.044, 5, 32).rotateX(Math.PI / 2),
+    new T.MeshBasicMaterial({ transparent: true, opacity: 0.93 }),
+    32,
+  );
+  const bases = overlay(
+    new T.CylinderGeometry(0.694, 0.73, 0.108, 24),
+    standard({}),
+    32,
+  );
+  const highlights = overlay(
+    new T.CylinderGeometry(0.927, 0.927, 0.023, 6),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.49,
+      depthWrite: false,
+    }),
+    61,
+  );
+  const transform = new T.Matrix4();
+  function stamp(mesh, x, y, z, r, color) {
+    transform.makeScale(r, r, r).setPosition(x, y, z);
+    mesh.setMatrixAt(mesh.count, transform);
+    mesh.setColorAt(mesh.count++, C(color));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+  }
+  function ring(x, y, z, r, color) {
+    stamp(halos, x, y, z, r, color);
   }
   async function show(s, world, choices = {}) {
     const events = choices.events ?? [],
@@ -502,7 +560,7 @@ export async function createVista(
       startTime = performance.now();
       resize();
     }
-    clear(actors);
+    highlights.count = halos.count = bases.count = 0;
     markers = [];
     labels.replaceChildren();
     const now = performance.now(),
@@ -573,16 +631,7 @@ export async function createVista(
     } else {
       for (const c of choices.moves ?? []) {
         const [x, z] = point(c);
-        const m = addMesh(
-          actors,
-          new T.CylinderGeometry(0.927, 0.927, 0.023, 6),
-          new T.MeshBasicMaterial({
-            color: 0x9cded9,
-            transparent: true,
-            opacity: 0.5,
-          }),
-        );
-        m.position.set(x, 0.081, z);
+        stamp(highlights, x, 0.081, z, 1, c.charge ? 0xffdc7e : 0x9cded9);
         marker(
           [x, 0.14, z],
           "move",
@@ -597,12 +646,7 @@ export async function createVista(
           chosen = u.id === choices.id,
           target = choices.targets?.some((a) => a.unitId === u.id);
         const mat = own ? "#811623" : "#064873";
-        const m = addMesh(
-          actors,
-          new T.CylinderGeometry(0.694, 0.73, 0.108, 32),
-          standard({ color: mat }),
-        );
-        m.position.set(x, 0.135, z);
+        stamp(bases, x, 0.135, z, 1, mat);
         ring(
           x,
           0.2,
@@ -683,7 +727,7 @@ export async function createVista(
   }
   function animate(now) {
     raf = requestAnimationFrame(animate);
-    if (!active || !rig || document.hidden) return;
+    if (!active || !rig || document.hidden || !w || !h) return;
     const cinema = atTitle || finale,
       elapsed = now - last;
     if (!cinema && settings.motion && now - startTime < 1320) redraw();
@@ -693,14 +737,17 @@ export async function createVista(
       (!settings.motion || elapsed < (playing ? 12 : low ? 31 : 15))
     )
       return;
-    if (last && settings.motion && elapsed < 2500) {
-      recentMs = 0.9 * recentMs + 0.1 * elapsed;
+    if (last && settings.motion && elapsed > 0) {
+      recentMs = 0.9 * recentMs + 0.1 * Math.min(450, elapsed);
       samples = recentMs > 45 ? samples + 1 : 0;
       cool = recentMs < 36 ? cool + 1 : 0;
-      if ((samples >= 10 && !low) || (cool > 100 && low)) {
+      if (
+        ((samples >= 10 || (samples >= 4 && recentMs > 110)) && !low) ||
+        (cool > 100 && low)
+      ) {
         low = !low;
         samples = cool = 0;
-        skin = low ? 0.84 : 1;
+        skin = low ? 0.85 : 1;
         resize();
       }
     }
@@ -719,6 +766,12 @@ export async function createVista(
       : rig.fog > 0.01
         ? 48
         : 65;
+    // Keep the lightweight path able to recover after sustained good frames.
+    // Cull the remote sky and water when the battle basin covers the viewport.
+    const closeBattle =
+      !cinema && !!battle && w / h > 0.72 && w / h < 1.86 && zoom >= 1;
+    if (water) water.visible = !closeBattle;
+    if (clouds) clouds.visible = cinema;
     if (settings.motion) {
       if (cinema) guard?.update(now);
       else armies?.update(now);
@@ -752,8 +805,12 @@ export async function createVista(
         sun.shadow.needsUpdate = true;
       }
     }
+    const submitted = performance.now();
     renderer.render(scene, cinema ? film : view);
     metrics = {
+      submitMs: +(performance.now() - submitted).toFixed(2),
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
       calls: renderer.info.render.drawCalls,
       triangles: renderer.info.render.triangles,
       variants: city?.count,
@@ -781,25 +838,17 @@ export async function createVista(
       let best = Infinity,
         cmd;
       for (let m of markers) {
-        let [x, y] = position(...m.at);
-        if (!battle && w < 580 && zoom <= 1.01) {
-          const i = Number(m.node.dataset.pick);
-          y +=
-            [0, -10, -9, -14, 0, 15, -5, -7, -10, 16, 0][i] *
-            (map.id % 2 ? -1 : 1);
-          x = clamp(
-            x,
-            4 + m.node.offsetWidth / 2,
-            w - 4 - m.node.offsetWidth / 2,
-          );
-        }
-        const d = Math.hypot(
-          x - e.offsetX,
-          y -
-            e.offsetY -
-            (m.node.classList.contains("move") ? 0 : 0.58 / basis),
+        const [x, y] = m.screen ?? position(...m.at);
+        const d = Math.min(
+          Math.hypot(x - e.offsetX, y - e.offsetY),
+          Math.hypot(
+            x - e.offsetX,
+            y -
+              e.offsetY -
+              (m.node.classList.contains("move") ? 0 : 0.58 / basis),
+          ),
         );
-        if (d < best && d < 0.93 / basis) {
+        if (d < best && d < Math.max(22, 0.93 / basis)) {
           best = d;
           cmd = m.node.dataset.pick;
         }
@@ -817,11 +866,16 @@ export async function createVista(
     },
     { passive: false },
   );
+  document.addEventListener("visibilitychange", () => {
+    last = 0;
+    dirty = true;
+  });
   resize();
   raf = requestAnimationFrame(animate);
   return {
     title(on) {
       atTitle = on;
+      labels.hidden = on;
       startTime = on ? -9999 : performance.now();
       sun.shadow.needsUpdate = true;
       dirty = true;

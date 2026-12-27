@@ -380,31 +380,29 @@ export function landscape({ biome }) {
     if (v === 2)
       for (const x of [-0.336, 0, 0.336])
         for (const z of [-0.217, 0.231]) {
-          m.use("wood").pole(timber, x, 0.126, z, 0.052, 0.224, 0.052);
-          m.use("foliage").stone(canopy[1], x, 0.264, z, 0.29, 0.28, 0.314);
+          m.hinge().use("wood").pole(timber, x, 0.126, z, 0.052, 0.224, 0.052);
+          m.hinge("crop-" + x + "-" + z, [x, 0.125, z])
+            .use("foliage")
+            .stone(canopy[1], x, 0.264, z, 0.29, 0.28, 0.314);
         }
     else
       for (let i = -2; i <= 2; i++) {
-        m.use("foliage").box(
-          v ? canopy[1] : i % 2 ? "#dbac45" : "#e3c365",
-          i * 0.202,
-          v ? 0.109 : 0.081,
-          0,
-          0.144,
-          v ? 0.196 : 0.102,
-          0.91,
-        );
+        m.hinge("crop-" + i, [i * 0.202, 0.034, 0])
+          .use("foliage")
+          .box(
+            v ? canopy[1] : i % 2 ? "#dbac45" : "#e3c365",
+            i * 0.202,
+            v ? 0.109 : 0.081,
+            0,
+            0.144,
+            v ? 0.196 : 0.102,
+            0.91,
+          );
         if (v)
           for (const s of signs)
-            m.use("wood", 1).pole(
-              wood,
-              i * 0.202,
-              0.152,
-              s * 0.46,
-              0.036,
-              0.304,
-              0.036,
-            );
+            m.hinge()
+              .use("wood", 1)
+              .pole(wood, i * 0.202, 0.152, s * 0.46, 0.036, 0.304, 0.036);
       }
   }
   function bridge(m, v) {
