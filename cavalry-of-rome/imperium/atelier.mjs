@@ -1,6 +1,7 @@
 import { library, climateRig } from "./surfaces.mjs";
 import { operation } from "./campaign.mjs";
 import { math, sampleParticles } from "../vendor/runtime.mjs";
+import { survey, landmarkFor } from "./survey.mjs";
 import { point } from "./war.mjs";
 import { masonry } from "./model-towns.mjs";
 import { foundry } from "./model-troops.mjs";
@@ -90,7 +91,7 @@ function roadDistance(g, x, z) {
   }
   return Math.sqrt(best);
 }
-function relief({ request: { map, battle } }) {
+function relief({ request: { map, battle }, chart }) {
   const rand = rng(5253 + map.id),
     { biome } = map,
     region = regions[biome],
@@ -118,6 +119,7 @@ function relief({ request: { map, battle } }) {
   const g = {
     biome,
     peaks,
+    chart,
     seed: map.id,
     battle: !!battle,
     palette: climates[biome],
@@ -172,7 +174,7 @@ export function height(g, x, z) {
     warpX = x + 0.33 * Math.sin(z * 0.83 + s) + grain,
     warpZ = z + 0.31 * Math.cos(x * 1.17 - s) + grain,
     radius = g.battle ? Math.sqrt(x * x + z * z) : 0;
-  if (g.battle && radius <= 8.16) return 0;
+  if (g.battle && radius <= 8.16) return 0.058;
   let ridge = 0;
   for (const [px, pz, h, inv] of g.peaks) {
     const d2 = (sq((px - warpX) * 0.78) + sq(pz - warpZ)) * inv;
@@ -202,11 +204,18 @@ export function height(g, x, z) {
     ridge += 0.092 * Math.abs(Math.sin(3.6 * warpX + warpZ * 2.04)) * ridge;
   if (g.battle) {
     const roll = 0.18 + (0.26 + 0.21 * broad + grain) * region.rise;
-    return blend(
-      0,
+    let y = blend(
+      0.058,
       roll + ridge + Math.max(0, valley - 0.25),
       (radius - 8.16) / 2.42,
     );
+    if (g.chart.channel.length && Math.abs(z) < 2.4)
+      y = blend(0.058, y, (Math.abs(z) - 1.24) / 1.16);
+    for (const p of g.chart.settlements) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < p.r + 0.7) y = blend(p.y, y, (d - p.r) / 0.7);
+    }
+    return blend(0.058, y, (radius - 8.16) / 0.49);
   }
   // Headlands bend with longitude. Deep inlets distinguish the straits,
   // the riverlands and the peninsula even without color or scenery.
@@ -263,7 +272,7 @@ export function groundContact(g, x, z) {
         at(i, j + 1) * (1 - a);
 }
 function dress({ request: { map, battle }, ground: g }) {
-  const rand = rng(723 + map.id * 57 + (battle ? 9 : 0)),
+  const rand = rng(723 + map.id * 57 + (battle ? 9 + g.chart.seed * 411 : 0)),
     placements = [],
     region = regions[g.biome],
     forest = ["pine", "alpine"].includes(g.biome),
@@ -274,6 +283,10 @@ function dress({ request: { map, battle }, ground: g }) {
     placements.push({ model, x, y, z, scale, yaw });
   const occupied = [];
   if (battle) {
+    for (const { model, x, z, scale, yaw, r } of g.chart.settlements) {
+      put(model, x, z, scale, yaw, groundContact(g, x, z));
+      occupied.push([x, z, r]);
+    }
     // Tactical features occupy the outer half of their hex. Keep the center
     // clear for the formation disc and the road itself clear for movement.
     for (const f of battle.features) {
@@ -296,16 +309,7 @@ function dress({ request: { map, battle }, ground: g }) {
   } else {
     for (const p of map.sites) {
       const city = p.i % 10 === 0;
-      put(
-        city
-          ? "city"
-          : ["granary", "foundry", "temple", "fort", "watch", "market"][p.kind],
-        p.x,
-        p.z,
-        city ? 0.831 : 0.572,
-        0.25,
-        0.34,
-      );
+      put(landmarkFor(p), p.x, p.z, city ? 0.831 : 0.572, 0.25, 0.34);
       // Gates, roads and signposts remain visible from the command camera.
       const start = rand() * Math.PI,
         dist = city ? 1.116 : 0.906;
@@ -368,7 +372,11 @@ function dress({ request: { map, battle }, ground: g }) {
         r = scale * 0.42;
       if (
         battle
-          ? x * x + z * z < sq(8.38 + r)
+          ? x * x + z * z < sq(8.38 + r) ||
+            (g.chart.channel.length && Math.abs(z) < 1.34 + r) ||
+            g.chart.routes.some((path) =>
+              path.some(([a, b]) => sq(x - a) + sq(z - b) < sq(0.41 + r)),
+            )
           : roadDistance(g, x, z) < 0.218 + scale * 0.82 ||
             g.sites.some(
               ([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r * 0.79),
@@ -398,7 +406,81 @@ function dress({ request: { map, battle }, ground: g }) {
   }
   return { placements };
 }
+// Cluster by tree line, ditch and field margin. Never scatter over a route,
+// beneath a formation or inside a ford.
+function margins({ ground: g, placements }) {
+  const clumps = [],
+    rand = rng(2718 + g.chart.seed);
+  const cells = g.chart.cells;
+  function grow(x, z, size, kind) {
+    if (Math.abs(x) > 15 || Math.abs(z) > 12) return;
+    if (
+      !g.battle &&
+      (roadDistance(g, x, z) < 0.19 ||
+        g.sites.some(([u, v, r]) => Math.hypot(u - x, v - z) < r * 0.67))
+    )
+      return;
+    const y = groundContact(g, x, z);
+    if ((!g.battle && y < 0.13) || y > 1.19) return;
+    clumps.push([x, y, z, size, kind]);
+  }
+  for (const p of placements) {
+    if (!["pine", "oak", "cypress", "rock"].includes(p.model)) continue;
+    const k = 0.5 + rand();
+    for (let j = 0; j < 3; j++) {
+      const a = k + j * 1.63,
+        r = p.scale * (0.59 + rand() * 0.38);
+      const x = p.x + Math.cos(a) * r,
+        z = p.z + Math.sin(a) * r;
+      if (g.battle && Math.hypot(x, z) < 8.2) continue;
+      grow(
+        x,
+        z,
+        (0.08 + rand() * 0.07) * (g.battle ? 1.23 : 0.82),
+        rand() < 0.23 ? 2 : 0,
+      );
+    }
+  }
+  for (const {
+    xy: [x, z],
+    type,
+  } of cells) {
+    if (["bridge", "road", "river"].includes(type)) continue;
+    for (let i = 0; i < 4; i++) {
+      const a =
+        (Math.PI / 3) * (0.5 + Math.floor(rand() * 6)) + (rand() - 0.5) * 0.29;
+      const r = 0.736 + rand() * 0.091;
+      grow(
+        x + Math.cos(a) * r,
+        z + Math.sin(a) * r,
+        0.074 + rand() * 0.091,
+        rand() < 0.36 ? 2 : 0,
+      );
+    }
+  }
+  for (const [x, z, w] of g.chart.channel) {
+    if (
+      Math.abs(x) > 11 ||
+      rand() < 0.51 ||
+      cells.some((c) => c.type === "bridge" && Math.abs(c.xy[0] - x) < 0.69)
+    )
+      continue;
+    grow(
+      x,
+      z + (rand() < 0.5 ? -1 : 1) * (w + 0.069),
+      0.116 + rand() * 0.063,
+      1,
+    );
+  }
+  return { clumps };
+}
 export const artOps = [
+  operation(
+    "rome.meadow",
+    { ground: "object", placements: "array" },
+    { clumps: "array" },
+    margins,
+  ),
   operation(
     "rome.catalog",
     { towns: "object", armies: "object", wilds: "object", flags: "object" },
@@ -416,7 +498,13 @@ export const artOps = [
         ({ climate }) => ({ models: make(climate) }),
       ),
   ),
-  operation("rome.relief", { request: "object" }, { ground: "object" }, relief),
+  operation("rome.survey", { request: "object" }, { chart: "object" }, survey),
+  operation(
+    "rome.relief",
+    { request: "object", chart: "object" },
+    { ground: "object" },
+    relief,
+  ),
   operation(
     "rome.dress",
     { request: "object", ground: "object" },

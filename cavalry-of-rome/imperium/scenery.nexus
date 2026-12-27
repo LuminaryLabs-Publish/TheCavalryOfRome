@@ -6,11 +6,20 @@
   },
   "steps": [
     {
+      "id": "survey",
+      "use": "rome.survey",
+      "version": "1",
+      "bind": {
+        "request": "input.request"
+      }
+    },
+    {
       "id": "relief",
       "use": "rome.relief",
       "version": "1",
       "bind": {
-        "request": "input.request"
+        "request": "input.request",
+        "chart": "survey.chart"
       }
     },
     {
@@ -29,16 +38,27 @@
       "bind": {
         "request": "input.request"
       }
+    },
+    {
+      "id": "meadow",
+      "use": "rome.meadow",
+      "version": "1",
+      "bind": {
+        "ground": "relief.ground",
+        "placements": "dress.placements"
+      }
     }
   ],
   "outputs": {
     "ground": "object",
     "placements": "array",
-    "rig": "object"
+    "rig": "object",
+    "clumps": "array"
   },
   "publish": {
     "ground": "relief.ground",
     "placements": "dress.placements",
-    "rig": "light.rig"
+    "rig": "light.rig",
+    "clumps": "meadow.clumps"
   }
 }

@@ -51,6 +51,10 @@ export async function effects(engine, doc, group, settings, sound) {
       new T.MeshBasicMaterial({ color: 0x7c4225 }),
       12,
     );
+  cloud.instanceColor = new T.InstancedBufferAttribute(
+    new Float32Array(512 * 3),
+    3,
+  ).setUsage(T.DynamicDrawUsage);
   for (const mesh of [cloud, shafts]) {
     mesh.frustumCulled = false;
     mesh.count = 0;

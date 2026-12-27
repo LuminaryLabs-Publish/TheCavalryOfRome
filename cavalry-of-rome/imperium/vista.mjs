@@ -1,3 +1,6 @@
+import { meadow } from "./meadow.mjs";
+import { bearings } from "./bearings.mjs";
+import { inlay, watercourse, soundings } from "./fresco.mjs";
 import { loadSculptures } from "./sculpt.mjs";
 import { rollingMist } from "./mist.mjs";
 import { arrange } from "./anchors.mjs";
@@ -8,8 +11,8 @@ import { createObjectRegistryKit } from "../vendor/runtime.mjs";
 import { populate } from "./battalions.mjs";
 import { reliefGrid } from "./surfaces.mjs";
 import * as T from "../vendor/graphics.mjs";
-import { height } from "./atelier.mjs";
-import { point, hexes, key, route } from "./war.mjs";
+import { height, groundContact } from "./atelier.mjs";
+import { point, key, route } from "./war.mjs";
 import { alive } from "./campaign.mjs";
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const C = (color) => new T.Color(color);
@@ -93,16 +96,6 @@ function ocean(group, material) {
   geo.setAttribute("color", new T.Float32BufferAttribute(c, 3));
   geo.computeVertexNormals();
   return addMesh(group, geo, material);
-}
-function line(group, points, r, c) {
-  const geo = new T.TubeGeometry(
-    new T.CatmullRomCurve3(points),
-    points.length,
-    r,
-    5,
-    false,
-  );
-  addMesh(group, geo, standard({ color: c }));
 }
 function clear(group) {
   const objects = new Set();
@@ -201,6 +194,7 @@ export async function createVista(
     zoom = 1,
     pan = [0, 0],
     basis = 0,
+    tiltScale = 1,
     active = "",
     battle = null,
     map,
@@ -209,6 +203,8 @@ export async function createVista(
     markers = [],
     wind,
     water,
+    current,
+    breeze,
     drag,
     startTime = 0,
     raf = 0,
@@ -217,6 +213,9 @@ export async function createVista(
     w = 1,
     h = 1,
     lastBattle;
+  const preview = bearings(actors, () => {
+    dirty = true;
+  });
   const labels = holder.querySelector(".markers");
   const position = (x, y, z) => {
     const v = V(x, y, z).project(view);
@@ -236,18 +235,27 @@ export async function createVista(
       !battle && settings.motion && !atTitle
         ? Math.max(0, 1 - (performance.now() - startTime) / 1250) ** 3
         : 0;
-    const y = battle ? 23 : 16 - ease * 7.3;
+    // Keep the overview top-down. At inspection distances the horizon
+    // opens gradually, with a vertical correction to keep the subject framed.
+    const t = clamp((zoom - 1.62) / 1.65, 0, 1);
+    const tilt = t * t * (3 - 2 * t);
+    const y = (battle ? 23 - 13.8 * tilt : 16 - 7.38 * tilt) - ease * 7.3;
+    const eye = 0.34 + 0.38 * tilt;
+    tiltScale = Math.hypot(13, y - eye) / (y - eye);
     pen.value = clamp(
       (0.86 + (zoom - 1) * 0.49) * renderer.getPixelRatio(),
       0.61,
       2.12,
     );
     filmPen.value = Math.min(2.3, 1.45 * renderer.getPixelRatio());
-    const limitX = Math.max(0, (battle ? 8.8 : 9.8) - span * 0.5);
-    const limitZ = Math.max(0, (battle ? 7.6 : 6.6) - (span / aspect) * 0.55);
+    const limitX = Math.max(tilt * 7.4, (battle ? 8.8 : 9.8) - span * 0.5);
+    const limitZ = Math.max(
+      tilt * 6.1,
+      (battle ? 7.6 : 6.6) - (span / aspect) * 0.55,
+    );
     pan = [clamp(pan[0], -limitX, limitX), clamp(pan[1], -limitZ, limitZ)];
     view.position.set(pan[0] + ease * 3, y, pan[1] + 13);
-    view.lookAt(pan[0], 0.34, pan[1]);
+    view.lookAt(pan[0], eye, pan[1]);
     Object.assign(view, {
       left: -span / 2,
       right: span / 2,
@@ -361,7 +369,7 @@ export async function createVista(
   }
   function focus(x, z, mag = zoom) {
     startTime = -9999;
-    zoom = clamp(mag, 0.91, 2.35);
+    zoom = clamp(mag, 0.91, 3.38);
     pan = [x, z];
     detailCheck();
     redraw();
@@ -406,7 +414,7 @@ export async function createVista(
     );
     weather.add(wind);
   }
-  async function build() {
+  async function build(target) {
     clear(ground);
     if (modelClimate !== map.biome) {
       const { objects } = await atelier.run({ climate: map });
@@ -415,7 +423,10 @@ export async function createVista(
       modelClimate = map.biome;
     }
     const res = await layout.run({
-      request: { map, battle: battle ? { features: battle.features } : null },
+      request: {
+        map,
+        battle: battle ? { features: battle.features, target } : null,
+      },
     });
     g = res.ground;
     rig = res.rig;
@@ -439,32 +450,35 @@ export async function createVista(
     }
     sun.shadow.camera.updateProjectionMatrix();
     sun.shadow.needsUpdate = true;
+    const terrain = reliefGeometry(g);
     addMesh(
       ground,
-      reliefGeometry(g),
-      surface(rig.materials.soil, { vertexColors: true }),
+      terrain,
+      inlay(
+        surface(rig.materials.soil, { vertexColors: true }),
+        g,
+        scenery,
+        settings.detail ? 2048 : 1024,
+      ),
     );
-    water = ocean(ground, surface(rig.materials.sea, { vertexColors: true }));
+    const sea = surface(rig.materials.sea, { vertexColors: true });
+    water = ocean(ground, battle ? sea : soundings(sea, g, terrain));
     if (battle) water.position.y = -1;
+    breeze = meadow(ground, res.clumps, g.biome, g.chart.seed);
+    current = watercourse(ground, g.chart, surface, rig.materials.sea);
     if (!battle) {
-      for (const [i, j] of map.edges) {
+      for (const [edge, [i, j]] of map.edges.entries()) {
         const a = map.sites[i],
-          b = map.sites[j],
-          p = [];
-        for (let k = 0; k <= 24; k++) {
-          const t = k / 24,
-            x = a.x + (b.x - a.x) * t + 0.092 * Math.sin(t * 6.28),
-            z = a.z + (b.z - a.z) * t + 0.09 * Math.sin(t * 3.14);
-          p.push(V(x, height(g, x, z) + 0.04, z));
-        }
-        line(ground, p, 0.055, "#eed799");
+          b = map.sites[j];
         if (i === 0 || j === 10) {
-          const route = p.slice(6, 19).map((v) => [v.x, v.y + 0.047, v.z]);
+          const route = g.chart.routes[edge]
+            .slice(6, 19)
+            .map(([x, z]) => [x, groundContact(g, x, z), z]);
           scenery.push({
             model: i === 0 ? "attackermedium" : "defenderlight",
-            x: p[12].x,
-            y: p[12].y + 0.047,
-            z: p[12].z,
+            x: route[6][0],
+            y: route[6][1],
+            z: route[6][2],
             scale: 0.218,
             yaw: Math.atan2(b.x - a.x, b.z - a.z),
             tier: 0,
@@ -472,41 +486,23 @@ export async function createVista(
           });
         }
       }
-    } else {
-      // Roads and impassable water appear on the same axial cells used by combat.
-      const tiles = hexes(4),
-        plinth = new T.InstancedMesh(
-          new T.CylinderGeometry(0.965, 0.974, 0.054, 6),
-          surface(rig.materials.soil, { transparent: true, opacity: 0.78 }),
-          tiles.length,
-        );
-      plinth.receiveShadow = true;
-      ground.add(plinth);
-      for (const [i, cell] of tiles.entries()) {
-        const [x, z] = point(cell),
-          f = battle.features.find((a) => a.q === cell.q && a.r === cell.r);
-        const color =
-          {
-            river: "#2685a2",
-            bridge: "#2685a2",
-            wood: "#516c31",
-            rock: "#6c6659",
-            road: "#cda766",
-            farm: "#bfad60",
-          }[f?.type] || g.palette[(cell.q + cell.r) % 2 === 0 ? 0 : 1];
-        plinth.setMatrixAt(i, new T.Matrix4().makeTranslation(x, 0.031, z));
-        plinth.setColorAt(i, C(color));
-      }
     }
     adjustTerrain();
     weatherLayer();
   }
-  // Three persistent buffers replace per-command meshes and materials.
-  const overlay = (geo, mat, capacity) => {
+  // Persistent buffers replace per-command meshes and materials.
+  const overlay = (geo, mat, capacity, tinted = true) => {
     const mesh = new T.InstancedMesh(geo, mat, capacity);
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    // The same pool serves every turn and every theater. Mark colour dynamic
+    // before the first draw too, including slots beyond this army's size.
+    if (tinted)
+      mesh.instanceColor = new T.InstancedBufferAttribute(
+        new Float32Array(capacity * 3),
+        3,
+      ).setUsage(T.DynamicDrawUsage);
     actors.add(mesh);
     return mesh;
   };
@@ -515,11 +511,11 @@ export async function createVista(
     new T.MeshBasicMaterial({ transparent: true, opacity: 0.93 }),
     32,
   );
-  const bases = overlay(
-    new T.CylinderGeometry(0.694, 0.73, 0.108, 24),
-    standard({}),
-    32,
-  );
+  // Keep allegiances intrinsic to the base. A previous deployment can have
+  // fewer formations or a different roster order, even within one chapter.
+  const foot = new T.CylinderGeometry(0.694, 0.73, 0.108, 24);
+  const romans = overlay(foot, standard({ color: "#811623" }), 16, false);
+  const enemies = overlay(foot, standard({ color: "#064873" }), 16, false);
   const highlights = overlay(
     new T.CylinderGeometry(0.927, 0.927, 0.023, 6),
     new T.MeshBasicMaterial({
@@ -533,9 +529,10 @@ export async function createVista(
   function stamp(mesh, x, y, z, r, color) {
     transform.makeScale(r, r, r).setPosition(x, y, z);
     mesh.setMatrixAt(mesh.count, transform);
-    mesh.setColorAt(mesh.count++, C(color));
+    if (mesh.instanceColor) mesh.setColorAt(mesh.count, C(color));
+    mesh.count++;
     mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
   function ring(x, y, z, r, color) {
     stamp(halos, x, y, z, r, color);
@@ -589,11 +586,12 @@ export async function createVista(
       currentFormation = null;
       armyTag = "";
       peakParticles = 0;
-      await build();
+      await build(s.target);
       startTime = performance.now();
       resize();
     }
-    highlights.count = halos.count = bases.count = 0;
+    preview();
+    highlights.count = halos.count = romans.count = enemies.count = 0;
     markers = [];
     labels.replaceChildren();
     const now = performance.now(),
@@ -687,8 +685,7 @@ export async function createVista(
           own = u.side === "attacker",
           chosen = u.id === choices.id,
           target = choices.targets?.some((a) => a.unitId === u.id);
-        const mat = own ? "#811623" : "#064873";
-        stamp(bases, x, 0.135, z, 1, mat);
+        stamp(own ? romans : enemies, x, 0.135, z, 1);
         ring(
           x,
           0.2,
@@ -816,6 +813,7 @@ export async function createVista(
       !cinema && !!battle && w / h > 0.72 && w / h < 1.86 && zoom >= 1;
     if (water) water.visible = !closeBattle;
     if (clouds) clouds.visible = cinema;
+    breeze?.(settings.motion ? now * 0.001 : 0, low || !settings.detail);
     mist?.(settings.motion ? now : 0, cinema, low || !settings.detail);
     if (settings.motion) {
       if (cinema) guard?.update(now);
@@ -845,6 +843,7 @@ export async function createVista(
           v.needsUpdate = true;
           wind.position.x = Math.sin(now * 0.00061);
         }
+        current?.(now * 0.001);
         if (water && !battle) {
           water.position.y = Math.sin(now * 0.0017) * 0.017;
           water.material.userData.flow?.value.set(
@@ -871,6 +870,11 @@ export async function createVista(
       instances: city?.parts,
       frameMs: settings.motion ? +recentMs.toFixed(1) : null,
       limited: low,
+      zoom,
+      preview: actors.children[0].count,
+      armyBases: [romans.count, enemies.count],
+      province: g.chart.site ?? null,
+      crossings: g.chart.cells.filter((c) => c.type === "bridge").length,
       particles: particles.count(),
       peakParticles,
       detailTier,
@@ -886,7 +890,7 @@ export async function createVista(
     if (drag)
       focus(
         drag[2] - (e.clientX - drag[0]) * basis,
-        drag[3] - (e.clientY - drag[1]) * basis * 1.25,
+        drag[3] - (e.clientY - drag[1]) * basis * tiltScale,
       );
   });
   canvas.addEventListener("pointerup", (e) => {
@@ -942,8 +946,14 @@ export async function createVista(
       dirty = true;
     },
     show,
+    preview,
     resize,
     focus,
+    inspect(x, z) {
+      if (zoom >= 3.1 && Math.hypot(x - pan[0], z - pan[1]) < 0.55)
+        focus(0, 0, 1);
+      else focus(x, z, 3.28);
+    },
     zoom: (factor) => (factor ? focus(...pan, zoom * factor) : focus(0, 0, 1)),
     stats: () => ({
       provider: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2",
