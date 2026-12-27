@@ -1,3 +1,4 @@
+import {mission,guardedRoad} from './war.mjs'
 import { createEngine, defineDomainServiceKit } from "../vendor/runtime.mjs";
 import {
   theaters,
@@ -117,7 +118,7 @@ export function validate(s) {
         route(s, s.target) === "Open",
       "Invalid battle",
     );
-    const initial = encounter(s).board;
+    const initial = encounter({...s,reinforced:s.session.reinforced??false}).board;
     check(
       JSON.stringify(b.features) === JSON.stringify(initial.featureCells) &&
         JSON.stringify(b.blockedCells) === JSON.stringify(initial.blockedCells),
@@ -217,7 +218,10 @@ function closeBattle(s, map) {
       s.supply = Math.min(20, s.supply + 1);
     }
   }
+  const distinction=win&&mission(s.chapter,s.target)[1](b,lost)
+  if(distinction){s.gold+=12;s.fame+=15}
   s.report = {
+    distinction,
     chapter: s.chapter,
     target: s.target,
     lost,
@@ -363,9 +367,9 @@ async function apply(s, a, map, field) {
         s.supply >= 1 && s.roster.length,
         "Rest or recruit before marching",
       );
-      const { battle } = await field.run({
+      const reinforced=guardedRoad(s)===s.target; const { battle } = await field.run({
         orders: {
-          chapter: s.chapter,
+          reinforced,chapter: s.chapter,
           target: s.target,
           stance: s.stance,
           roster: s.roster,
@@ -376,7 +380,7 @@ async function apply(s, a, map, field) {
         seed: [s.chapter, s.target, s.day, s.stance].join("/"),
         model: s.model,
       });
-      const t = s.session.battle,
+      s.session.reinforced=reinforced;const t = s.session.battle,
         p = t.players.attacker;
       p.supply += s.stance === 0 ? 1 : s.stance === 2 ? -1 : 0;
       p.momentum = Math.min(

@@ -233,7 +233,7 @@ export const hexes = (radius) => {
   return cells;
 };
 export const point = ({ q, r }) => [Math.sqrt(3) * (q + r / 2), -1.5 * r];
-export function encounter({ chapter, target, roster, stance, difficulty }) {
+export function encounter({ chapter, target, roster, stance, reinforced = false, difficulty }) {
   const site = mapFor(chapter).sites[target],
     seed = chapter * 11 + target;
   const radius = 4,
@@ -294,7 +294,7 @@ export function encounter({ chapter, target, roster, stance, difficulty }) {
           .slice()
           .sort((a, b) => ranks.indexOf(a.type) - ranks.indexOf(b.type))
       : Array.from(
-          { length: site.foes + (difficulty === "veteran" ? 1 : 0) },
+          { length: site.foes + Number(reinforced) + (difficulty === "veteran" ? 1 : 0) },
           (_, i) => ({
             id: "enemy-" + i,
             type: enemy[(i + seed) % enemy.length],
@@ -333,3 +333,20 @@ export function encounter({ chapter, target, roster, stance, difficulty }) {
     board: { radius, cells, featureCells: features, blockedCells: blocked },
   };
 }
+
+// Every third day the rival commander shifts a reserve onto an open road.
+// The preview and the actual deployment share this choice.
+export function guardedRoad(s){
+ if(s.day%3!==0)return -1
+ const roads=mapFor(s.chapter).sites.filter(p=>p.foes<7&&route(s,p.i)==='Open')
+ return roads.length?roads[(s.day/3+s.chapter)%roads.length].i:-1
+}
+export const missions=[
+ ['No formation lost',(b,lost)=>lost===0],
+ ['Win in six rounds',b=>b.turn<=6],
+ ['Keep cavalry in the field',b=>b.units.some(u=>u.side==='attacker'&&u.type==='heavy'&&u.status==='ready')],
+ ['Reach the enemy half',b=>b.units.some(u=>u.side==='attacker'&&u.r>0&&u.status==='ready')],
+ ['Hold the crossing',b=>b.units.some(u=>u.side==='attacker'&&u.r===0&&u.status==='ready')],
+ ['Keep every survivor at 3+ strength',b=>b.units.filter(u=>u.side==='attacker'&&u.strength).every(u=>u.strength>=3)]
+]
+export const mission=(chapter,i)=>missions[(i+chapter*5-1)%missions.length]

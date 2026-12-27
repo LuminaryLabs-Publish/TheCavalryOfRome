@@ -147,3 +147,15 @@ test("all twelve capitals can fall by legal orders without skipping battles", as
     "rounds",
   );
 });
+test('reinforcement forecast matches the encounter and expires after a day',async()=>{
+ const {guardedRoad}=await import('../imperium/war.mjs')
+ const g=await game()
+ await g.command({type:'rest'})
+ const s=await g.command({type:'rest'}),i=guardedRoad(s)
+ assert.ok(i>0)
+ await g.command({type:'inspect',i})
+ const f=await g.command({type:'march'})
+ assert.equal(f.session.battle.battle.units.filter(u=>u.side==='defender').length,g.getMap().sites[i].foes+1)
+ await g.command({type:'resign'})
+ assert.equal(guardedRoad(await g.command({type:'ack'})),-1)
+})
