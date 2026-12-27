@@ -8,7 +8,8 @@ import {
   titleArt,
 } from "./interface.mjs";
 import { theaterOrder } from "./war.mjs";
-import { attackPreview } from "../tactical/hex-combat.mjs";
+import { council } from "./council.mjs";
+import { strikeReport, marchReport, displayOrders } from "./field-orders.mjs";
 import { capacity } from "./campaign.mjs";
 import { mission, guardedRoad } from "./war.mjs";
 import {
@@ -229,7 +230,23 @@ function status() {
         map.quota +
         "  ·  " +
         map.names[10];
+  const plans = council(s);
   $("key").innerHTML =
+    (!b && (plans.available || plans.active)
+      ? btn(
+          "plans",
+          emblem("council") +
+            "<span>" +
+            esc(plans.active?.name || "War council") +
+            "</span>",
+          "council-link" + (plans.active ? " chosen" : ""),
+          false,
+          esc(
+            plans.active?.effect ||
+              "Choose a campaign order before your first march",
+          ),
+        )
+      : "") +
     btn(
       "objective",
       emblem("journal") +
@@ -239,11 +256,13 @@ function status() {
       "objective",
       false,
       "Open war journal",
-    ) + btn("center", emblem("focus"), "center", false, "Center selection");
+    ) +
+    btn("center", emblem("focus"), "center", false, "Center selection");
   $("key")
     .querySelector(".center")
     .setAttribute("aria-label", "Center selection");
-  if (!b && order.complete) $("key").querySelector("span").textContent += "  ✦";
+  if (!b && order.complete)
+    $("key").querySelector(".objective span").textContent += "  ✦";
 }
 function strategic() {
   const v = map.sites[s.target],
@@ -301,7 +320,7 @@ function strategic() {
       .map((item, i) =>
         btn(
           "stance-" + i,
-          item,
+          emblem(item.toLowerCase()) + item,
           s.stance === i ? "on" : "",
           false,
           stanceNotes[i],
@@ -444,7 +463,12 @@ function tactics() {
       const legal = ok({ type: "play-doctrine", instanceId: card.instanceId });
       return btn(
         "card-" + i,
-        "<b>" + d.title + "</b><small>" + d.cost + " supply</small>",
+        emblem(d.icon === "flag" ? "banner" : d.icon) +
+          "<span><b>" +
+          d.title +
+          "</b><small>" +
+          (d.cost ? d.cost + " supply" : "Free") +
+          "</small></span>",
         legal ? "card" : "card spent",
         false,
         d.description,
@@ -452,29 +476,33 @@ function tactics() {
     })
     .join("");
   const target = choices.targets[0],
-    forecast = target && attackPreview(b, u.id, target.unitId);
+    forecast =
+      choices.targets.length > 1
+        ? "Choose a marked enemy · 2 Command."
+        : target && strikeReport(b, u.id, target.unitId);
   const hint = !p.command
     ? "End your turn for new orders."
     : forecast
-      ? preview(forecast)
+      ? forecast
       : choices.moves.length
         ? u.type === "heavy" && choices.moves.some((c) => c.charge)
-          ? "Double chevron · ride two hexes to charge."
+          ? "Arrows · ride two hexes for 1 Command."
           : "Choose a diamond to move · 1 Command."
         : "Select the next unit or end your turn.";
   return (
     '<section class="tactics"><div class="formation">' +
     btn(
       "unitinfo",
-      "<strong>" +
+      emblem({ heavy: "horse", medium: "cohort", light: "sword" }[u.type]) +
+        "<span class=unit-label><strong>" +
         esc(u.label) +
         " · " +
         u.strength +
         "/" +
         u.maxStrength +
-        '</strong><span id="forecast">' +
+        '</strong><span id="forecast" role="status">' +
         hint +
-        "</span>",
+        "</span></span>",
       "identity",
     ) +
     btn(
@@ -486,9 +514,27 @@ function tactics() {
     ) +
     "</div>" +
     '<div class="actions">' +
-    btn("rally", "Rally · 1", "", !ok({ type: "rally", unitId: u.id })) +
-    btn("surge", "Surge · 2", "", !ok({ type: "surge" })) +
-    btn("delegate", "Delegate", "", "", "Issue one suggested order") +
+    btn(
+      "rally",
+      emblem("rally") + "Rally · 1",
+      "",
+      !ok({ type: "rally", unitId: u.id }),
+      "Spend 1 Command and the formation’s turn to recover up to 25 morale",
+    ) +
+    btn(
+      "surge",
+      emblem("surge") + "Surge · 2",
+      "",
+      !ok({ type: "surge" }),
+      "Spend 2 momentum for 1 extra Command",
+    ) +
+    btn(
+      "delegate",
+      emblem("delegate") + "Delegate",
+      "",
+      false,
+      "Issue one suggested order",
+    ) +
     "</div>" +
     '<div class="cards">' +
     hand +
@@ -498,39 +544,20 @@ function tactics() {
     "</div></section>"
   );
 }
-function preview(v) {
-  return (
-    (v.charge ? "Charge" : "Strike") +
-    " · " +
-    v.damage +
-    " damage · " +
-    v.counter +
-    " return"
-  );
-}
 function routeList() {
   const attacks = choices.targets
     .map(({ unitId }, i) => {
       const foe = b.units.find((a) => a.id === unitId);
-      const forecast = attackPreview(b, u.id, unitId);
+      const forecast = strikeReport(b, u.id, unitId);
       return forecast
-        ? btn(
-            "strike-" + i,
-            esc(foe.label) + "<small>" + preview(forecast) + "</small>",
-          )
+        ? btn("strike-" + i, esc(foe.label) + "<small>" + forecast + "</small>")
         : "";
     })
     .join("");
   const marches = choices.moves
     .map((c, i) => {
       const path = c.path.map((x) => key(x.q, x.r)).join(" → ");
-      const description =
-        (c.charge ? "Charge · " : "") +
-        c.steps +
-        (c.steps === 1 ? " step" : " steps") +
-        " · " +
-        c.cost +
-        " move";
+      const description = marchReport(s.session.battle, u, c);
       return btn("ride-" + i, path + "<small>" + description + "</small>");
     })
     .join("");
@@ -733,6 +760,7 @@ function report() {
               : "")
           : "Your survivors returned to camp. Review your strength before marching again.") +
         "</p>" +
+        (r.councilEffect ? block("War council", esc(r.councilEffect)) : "") +
         (r.objective ? block("Theater order", esc(r.objective)) : "") +
         btn("ack", "Continue", "primary"),
       false,
@@ -800,6 +828,51 @@ function report() {
     );
   }
 }
+function councilOrders() {
+  const { question, active, options, available, index } = council(s);
+  if (!available)
+    return active
+      ? block(esc(active.name), esc(active.effect), "standing-order")
+      : "";
+  const proposals = options
+    .map((option, i) =>
+      btn(
+        "council-" + i,
+        smallBanner(roman[i]) +
+          "<span><strong>" +
+          esc(option.name) +
+          "</strong>" +
+          esc(option.effect) +
+          "</span>",
+        "proposal" + (index === i ? " ratified" : ""),
+        index === i,
+      ),
+    )
+    .join("");
+  return (
+    '<p class="question">' +
+    esc(question) +
+    '</p><div class="proposals">' +
+    proposals +
+    "</div>" +
+    '<p class="minor">The first march makes your choice final for this theater.</p>' +
+    (active ? btn("council-reset", "Revoke order", "link") : "")
+  );
+}
+function plans() {
+  modal(
+    "War council",
+    "<small>" +
+      map.title +
+      "</small><p>" +
+      esc(map.brief) +
+      "</p>" +
+      councilOrders() +
+      btn("back", "Return to the map", "link"),
+    true,
+    "council",
+  );
+}
 function journal() {
   const order = theaterOrder(s);
   modal(
@@ -811,6 +884,9 @@ function journal() {
       "</small><p>" +
       map.brief +
       "</p>" +
+      (council(s).available || council(s).active
+        ? "<h3>War council</h3>" + councilOrders()
+        : "") +
       block(
         order.title + " · " + order.progress,
         "<p>" +
@@ -829,9 +905,17 @@ function journal() {
       s.record.length +
       ' battles</p><div class="block">' +
       theaters
-        .map((t) =>
-          row(
-            "<span>" + roman[t.id] + ". " + t.title + "</span>",
+        .map((t) => {
+          const choice = council(s, t.id).active;
+          return row(
+            "<span>" +
+              roman[t.id] +
+              ". " +
+              t.title +
+              (choice
+                ? "<small class='decree'>" + esc(choice.name) + "</small>"
+                : "") +
+              "</span>",
             "<small>" +
               (t.id < s.chapter || s.phase === "victory"
                 ? "Won"
@@ -839,8 +923,8 @@ function journal() {
                   ? "Here"
                   : "—") +
               "</small>",
-          ),
-        )
+          );
+        })
         .join("") +
       "</div><h3>Last reports</h3>" +
       s.record
@@ -858,7 +942,7 @@ function journal() {
 function manual() {
   modal(
     "Field manual",
-    "<h3>Secure the road</h3><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
+    "<h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
       btn("back", "Return to command", "primary"),
   );
 }
@@ -991,7 +1075,10 @@ async function paint(events = []) {
     prior = document.activeElement?.dataset.ui,
     offset = panel.scrollTop;
   status();
+  scene.preview?.([]);
   panel.innerHTML = b ? tactics() : strategic();
+  for (const [i, option] of panel.querySelectorAll(".group button").entries())
+    option.setAttribute("aria-pressed", String(i === s.stance));
   try {
     await scene.show(s, map, { ...(b ? choices : {}), events });
   } catch (err) {
@@ -1001,6 +1088,15 @@ async function paint(events = []) {
     scene.show();
     note("3D unavailable · simplified board");
   }
+  if (b)
+    displayOrders({
+      game: s.session.battle,
+      unit: u,
+      choices,
+      scene,
+      labels: root.querySelector(".markers"),
+      forecast: $("forecast"),
+    });
   if (pickBefore) {
     const same = [...root.querySelectorAll("[data-pick]")].find(
       (el) => el.dataset.pick === pickBefore,
@@ -1012,52 +1108,6 @@ async function paint(events = []) {
       .querySelector('[data-ui="' + prior + '"]')
       ?.focus({ preventScroll: true });
   panel.scrollTop = offset;
-  if (b) {
-    for (const move of choices.moves) {
-      const el = root.querySelector(
-        '[data-pick="cell:' + key(move.q, move.r) + '"]',
-      );
-      if (!el) continue;
-      const route = move.path.map((c) => key(c.q, c.r)).join(" → ");
-      const hint =
-        (move.charge ? "Charge" : "Move") +
-        " · " +
-        move.steps +
-        (move.steps === 1 ? " step" : " steps") +
-        " · " +
-        move.cost +
-        " movement";
-      el.title = hint + " · " + route;
-      el.setAttribute("aria-label", el.title);
-      const initial = $("forecast").textContent;
-      el.onpointerenter = el.onfocusin = () => {
-        $("forecast").textContent = hint;
-      };
-      el.onpointerleave = el.onfocusout = () => {
-        if ($("forecast")) $("forecast").textContent = initial;
-      };
-      if (move.charge) {
-        el.classList.add("charge");
-        el.textContent = "»";
-      }
-    }
-    for (const target of choices.targets) {
-      const v = attackPreview(b, u.id, target.unitId);
-      const marker = [...root.querySelectorAll(".squad")].find(
-        (el) => el.dataset.pick === "unit:" + target.unitId,
-      );
-      if (!marker || !v) continue;
-      const forecast = preview(v);
-      marker.title = forecast;
-      marker.setAttribute(
-        "aria-label",
-        (marker.getAttribute("aria-label") || "Enemy") + " · " + forecast,
-      );
-      marker.onpointerenter = marker.onfocusin = () => {
-        $("forecast").textContent = forecast;
-      };
-    }
-  }
   if (!atTitle) {
     syncScene();
     report();
@@ -1095,6 +1145,7 @@ async function act(a) {
           ) ?? []);
     const hits = recent.filter((e) => e.damage);
     const cue = {
+      council: "standard",
       inspect: "standard",
       formation: "click",
       march: "march",
@@ -1117,6 +1168,10 @@ async function act(a) {
       );
     if (a.type === "march" && !s.record.length)
       note("Move a unit, then strike a marked enemy.");
+    if (a.type === "council") {
+      note(council(s).active?.effect || "Standing order revoked");
+      root.querySelector('[data-ui="plans"]')?.focus({ preventScroll: true });
+    }
     if (a.type === "recruit") note(names[a.rank] + " recruited");
     if (a.type === "rest" && s.phase === "map")
       note("Camp rested · strength and supplies restored");
@@ -1173,6 +1228,7 @@ function action(id) {
   if (
     [
       "journal",
+      "plans",
       "settings",
       "help",
       "credits",
@@ -1199,6 +1255,8 @@ function action(id) {
     sound.play("click");
   const handlers = {
     supply: quarters,
+    plans,
+    council: () => act({ type: "council", i: arg === "reset" ? null : +arg }),
     records: journal,
     objective: journal,
     begin: newCampaign,

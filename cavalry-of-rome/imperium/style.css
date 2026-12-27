@@ -20,7 +20,12 @@
     env(safe-area-inset-right, 0px),
     1.8vw
   );
-  --panel: var(--cloth), linear-gradient(90deg, #171e22, #263238 48%, #181e23);
+  --panel: var(--cloth), linear-gradient(89deg, #14191d, #253035 46%, #151d20);
+
+  --silk:
+    var(--cloth),
+    linear-gradient(96deg, #5c1216, #aa3123 40%, #842121 78%, #64161b);
+  --braid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='9' viewBox='0 0 20 9'%3E%3Cpath d='M0 8h16V1H4v4h8M20 1h-1v7h1' fill='none' stroke='%23c5a268'/%3E%3C/svg%3E");
 }
 * {
   box-sizing: border-box;
@@ -423,6 +428,34 @@ header {
   min-height: 64px;
   gap: 8px;
 }
+header::after,
+#orders::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 7px;
+  background: var(--braid) center/16px 7px repeat-x;
+  opacity: 0.38;
+  pointer-events: none;
+}
+header::after {
+  bottom: 1px;
+}
+#orders::before {
+  top: 1px;
+}
+#heading .seal {
+  align-self: flex-start;
+  padding: 4px 6px 12px;
+  height: 57px;
+  width: 50px;
+  clip-path: polygon(0 0, 100% 0, 100% 82%, 50% 100%, 0 82%);
+  background: var(--silk);
+  box-shadow:
+    inset 0 0 0 3px #611212,
+    inset 0 0 0 4px #d2a265;
+}
 #heading {
   padding: 0;
   text-align: left;
@@ -571,8 +604,15 @@ main {
   outline: 2px solid #fff9d7;
 }
 .markers .place {
-  border-radius: 1px 1px 4px 1px;
+  border-radius: 0;
   gap: 5px;
+  background-image:
+    var(--cloth), linear-gradient(#fffae514, transparent 45%, #29162128);
+  box-shadow:
+    inset 0 0 0 1px #28151c66,
+    0 2px 4px #201b1390;
+  letter-spacing: 0.015em;
+  border-inline-width: 2px;
 }
 .place i,
 .pennant {
@@ -622,29 +662,107 @@ main {
   height: 24px;
   font-size: 12px;
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: 0 0 5px 5px;
+  background-image: var(--cloth);
+  padding-bottom: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.markers .squad::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 1px;
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    var(--gold) var(--strength, 100%),
+    #160e13ad 0
+  );
+}
+.markers .squad.selected::after {
+  background: linear-gradient(
+    to right,
+    #ad2823 var(--strength, 100%),
+    #160e1355 0
+  );
+}
+.markers .squad.spent-turn:not(.selected) {
+  filter: saturate(0.32);
 }
 .markers .squad.target {
   border: 2px solid #ff6e55;
   box-shadow: 0 0 0 2px #5c1712;
   color: #fff8d6;
 }
+/* Threaded pennants, painted beyond the button so touch bounds stay intact. */
+@media (min-width: 876px) and (min-height: 551px) {
+  .markers .place {
+    --fabric: #1b3948;
+    --edging: #e8c687;
+  }
+  .markers button.place[data-pick] {
+    isolation: isolate;
+    border: 0;
+    padding-inline: 9px 14px;
+    background: transparent;
+    box-shadow: none;
+    filter: drop-shadow(0 2px 2px #21150fc4);
+  }
+  .markers .place.Roman {
+    --fabric: #8e2922;
+  }
+  .markers .place.Open {
+    --fabric: #623319;
+    --edging: #ffdc72;
+  }
+  .markers .place.selected {
+    --fabric: #fff0c1;
+    --edging: #67351e;
+    animation: none;
+    filter: drop-shadow(0 0 3px #ffdf71);
+  }
+  .markers .place::after {
+    content: "";
+    z-index: -1;
+    position: absolute;
+    inset: 0;
+    background:
+      var(--cloth), linear-gradient(#fff5d81c, transparent 60%, #19061024),
+      var(--fabric);
+    border-block: 1px solid var(--edging);
+    border-left: 3px solid var(--edging);
+    box-shadow: inset 0 0 0 1px #4626167d;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%);
+  }
+  .markers .place:hover,
+  .markers .place:focus-visible {
+    filter: drop-shadow(0 2px 2px #21150fc4) brightness(1.28);
+    background: none;
+  }
+}
 .markers .move {
   padding: 0;
-  width: 29px;
-  height: 29px;
-  background: #103533c4;
-  border-color: #d6ffdc;
-  border-radius: 50%;
-  color: #d2ffff;
-  font-size: 14px;
+  width: 30px;
+  height: 30px;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  filter: drop-shadow(0 1px 2px #20161299);
 }
-.markers .move.charge {
-  background: #76351a;
-  color: #fff1aa;
-  border-color: #ffe26e;
-  font: 700 24px/1 Georgia;
-  padding-bottom: 4px;
+.markers .move svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.markers .move::before {
+  inset: -6px;
+}
+.markers .move:hover,
+.markers .move:focus-visible {
+  background: none;
+  filter: drop-shadow(0 0 4px #fcf8c2) brightness(1.2);
+  outline-offset: 1px;
 }
 #key,
 .camera,
@@ -687,6 +805,45 @@ main {
 }
 #key button svg {
   color: var(--gold);
+}
+#key button {
+  border-radius: 0;
+  padding-inline: 11px;
+  font-size: 13px;
+}
+#key button.council-link {
+  background: var(--silk);
+  box-shadow:
+    inset 0 0 0 2px #711e19,
+    inset 0 0 0 3px #f0c97986,
+    0 3px 6px #0c10135c;
+}
+#key button.chosen {
+  background: var(--cloth), linear-gradient(104deg, #4e2920, #734321);
+}
+#key button.council-link:hover {
+  filter: brightness(1.15);
+}
+#key span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#key {
+  max-width: calc(100% - 14px);
+}
+#key .center {
+  flex: none;
+}
+.camera {
+  gap: 0;
+  box-shadow: 0 4px 12px #211a1b44;
+}
+.camera button {
+  border-radius: 0;
+  box-shadow: none;
+}
+.camera button + button {
+  border-top-color: transparent;
 }
 #key button:hover,
 .camera button:hover {
@@ -737,6 +894,35 @@ main {
   justify-content: flex-start;
   padding: 3px;
   gap: 12px;
+}
+.group button,
+.next,
+.actions button,
+.camp {
+  color: var(--ivory);
+  border-color: transparent;
+  background: none;
+  border-radius: 0;
+}
+.group button:not(:first-child),
+.actions button:not(:first-child) {
+  border-left-color: var(--edge);
+}
+.group button {
+  padding: 3px;
+}
+.group svg,
+.actions svg,
+.identity svg {
+  color: var(--gold);
+}
+.group .on svg {
+  color: inherit;
+}
+.group .on {
+  box-shadow:
+    inset 0 0 0 2px #996437,
+    inset 0 0 0 3px #efd49b;
 }
 .portrait strong {
   font-size: 25px;
@@ -826,7 +1012,7 @@ main {
   font: 700 21px var(--serif);
 }
 .tactics {
-  grid-template-columns: 1.05fr 1fr 1.5fr 0.5fr;
+  grid-template-columns: 1.1fr 1fr 1.63fr 0.47fr;
   gap: 1.4vw;
 }
 .formation,
@@ -836,8 +1022,31 @@ main {
 .formation {
   justify-content: space-between;
 }
-.identity {
-  align-items: flex-start;
+#forecast {
+  min-height: 2lh;
+  text-wrap: balance;
+}
+button.identity {
+  flex-direction: row;
+  gap: 10px;
+  max-width: 100%;
+}
+.identity svg {
+  width: 32px;
+  height: 32px;
+}
+.identity .unit-label {
+  color: var(--ivory);
+}
+.actions button {
+  flex-direction: column;
+  gap: 4px;
+}
+.card > span {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
 }
 .actions button {
   padding: 5px;
@@ -849,12 +1058,47 @@ main {
   align-self: stretch;
 }
 .card {
-  background: linear-gradient(135deg, #ad7b4526, #1c2428);
-  font-size: 13px;
+  position: relative;
+  overflow: hidden;
+  flex-direction: row;
+  border-radius: 0;
+  border-color: #b08a56;
+  border-block-width: 2px;
+  color: var(--ink);
+  background:
+    var(--cloth),
+    linear-gradient(105deg, #d0aa69, #fde7b4 22%, #f6ddac 64%, #d5b575);
+  box-shadow:
+    inset 0 0 0 2px #fce3ab,
+    inset 0 0 0 3px #9b6e3d,
+    0 3px 5px #08090b88;
+  font-size: 12px;
   padding: 6px;
-  line-height: 1.24;
+  gap: 4px;
+  line-height: 1.16;
+}
+.card svg {
+  color: #7b211a;
+  height: 19px;
+  width: 19px;
+}
+.card:hover:enabled {
+  filter: brightness(1.09);
+}
+.card.spent {
+  background: var(--cloth), #1d292d;
+  color: var(--ivory);
+  box-shadow:
+    inset 0 0 0 2px #192026,
+    inset 0 0 0 3px #b8894f88;
+}
+.card.spent small,
+.card.spent svg {
+  color: inherit;
 }
 .card small {
+  color: #71321c;
+  font-size: 11px;
   margin-top: 3px;
 }
 .spent {
@@ -1167,7 +1411,6 @@ input[type="range"] {
     height: 24px;
   }
   .card {
-    flex-direction: column;
     gap: 1px;
     font-size: 12px;
   }
@@ -1261,7 +1504,7 @@ input[type="range"] {
     grid-area: 2/1;
   }
   .card {
-    padding: 3px;
+    padding: 5px;
     font-size: 11px;
     min-height: 52px;
   }
@@ -1718,4 +1961,136 @@ body:has(#sheet[open][data-kind="triumph"])
   #sheet[data-kind="triumph"] h2 {
     font-size: 24px;
   }
+}
+/* The choice belongs to the current theater and can be revised up to its first battle. */
+.question {
+  font: 700 21px/1.16 var(--serif);
+  margin-block: 18px 14px;
+}
+.proposals {
+  display: grid;
+  gap: 8px;
+}
+.proposal {
+  display: flex;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px;
+  font-size: 14px;
+  text-align: left;
+  font-weight: 500;
+}
+.proposal strong {
+  display: block;
+  font: 700 22px/1.1 var(--serif);
+  color: #70231b;
+  margin-bottom: 3px;
+}
+.proposal .pennant {
+  width: 38px;
+  height: 50px;
+}
+.proposal.ratified {
+  opacity: 1;
+  background: #773a171f;
+  border: 2px solid var(--red);
+}
+.proposal.ratified strong::after {
+  content: "  ✓";
+}
+.decree {
+  display: block;
+  color: #772821;
+  font-size: 12px;
+}
+@media (min-width: 1171px) and (max-width: 1360px),
+  (min-width: 741px) and (max-width: 875px) {
+  .card svg {
+    display: none;
+  }
+  .card > span {
+    text-align: center;
+  }
+}
+@media (max-width: 940px) {
+  .group button svg {
+    display: none;
+  }
+  .identity svg {
+    width: 25px;
+    height: 25px;
+  }
+}
+@media (max-width: 740px) {
+  header::after,
+  #orders::before {
+    display: none;
+  }
+  #heading .seal {
+    height: 48px;
+    width: 42px;
+  }
+  .actions button {
+    flex-direction: row;
+  }
+  .actions button svg {
+    height: 16px;
+    width: 16px;
+  }
+  .card svg {
+    display: none;
+  }
+  .card > span {
+    text-align: center;
+  }
+  #key button {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  #key .council-link {
+    max-width: 42vw;
+  }
+}
+@media (max-width: 450px) {
+  #key .objective svg {
+    display: none;
+  }
+  #key button.council-link svg {
+    width: 16px;
+    height: 16px;
+  }
+  #key button {
+    font-size: 11px;
+  }
+  .actions button svg {
+    display: none;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .identity svg,
+  .card svg,
+  .group button svg,
+  .actions button svg,
+  header::after,
+  #orders::before {
+    display: none;
+  }
+  .card > span {
+    text-align: center;
+  }
+  #heading .seal {
+    height: 41px;
+    width: 36px;
+    padding: 3px 4px 9px;
+  }
+}
+
+/* Clear the line of march without changing the touch targets. */
+.markers:has(
+    .move:is(:hover, :focus-visible),
+    .squad.target:is(:hover, :focus-visible)
+  )
+  .move:not(:hover, :focus-visible)
+  svg {
+  opacity: 0.24;
 }
