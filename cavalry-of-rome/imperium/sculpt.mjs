@@ -1,5 +1,6 @@
 // Blender packs the local meshes. The Nexus object registry owns climate tint,
 // articulation, surface response and the persistent identity of each part.
+import { bindSoldier } from "./formation-rig.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { instanceGeometry } from "../vendor/runtime.mjs";
 import { inkHull, response } from "./ink.mjs";
@@ -53,7 +54,7 @@ export async function loadSculptures() {
   return book.play.size ? book : null;
 }
 
-function prepare(record, parts, actor, hero) {
+function prepare(record, parts, actor, hero, id) {
   const { view, n, triangles } = record;
   const geometry = new T.BufferGeometry();
   const attribute = (name, width) => {
@@ -67,10 +68,11 @@ function prepare(record, parts, actor, hero) {
   const rgb = attribute("color", 3),
     finish = attribute("response", 3),
     ink = attribute("inkWidth", 1);
+  const binding = bindSoldier(actor, id, parts);
   const surfaces = parts.map((p) => {
     const { finish, rig, pivot, detail } = p.metadata;
-    let joint;
-    if (rig) {
+    let joint = binding?.get(p);
+    if (!joint && rig) {
       const key = rig + "/" + pivot.join(",");
       if (!actor.joints.has(key))
         actor.joints.set(key, {
@@ -127,7 +129,8 @@ function prepare(record, parts, actor, hero) {
 }
 
 // Rest coordinates never accumulate error. Transform the smooth outline normals
-// and painted normals by the same rigid joint, sharing one position buffer.
+// and painted normals together. The reins stretch along their own axis and
+// use the inverse transpose. Every hull shares its paint position buffer.
 function bindPose(mesh, hull, actor) {
   const { position, normal } = mesh.geometry.attributes;
   const edge = hull.geometry.attributes.normal;
@@ -142,8 +145,9 @@ function bindPose(mesh, hull, actor) {
   });
   return () => {
     for (const joint of actor.joints.values()) {
-      const m = joint.local.elements;
       for (const { base, dst, translate } of buffers) {
+        const m = (!translate && joint.normal ? joint.normal : joint.local)
+          .elements;
         const x0 = translate ? m[12] : 0,
           y0 = translate ? m[13] : 0,
           z0 = translate ? m[14] : 0;
@@ -204,7 +208,11 @@ export function sculptedGroup(
           : "play";
     // Repeated vegetation and masonry share a draw. Individual action clips
     // need independent pose buffers for combatants in the same regiment.
-    const key = tier + "/" + id + (a.actions?.length ? "/" + batches.size : "");
+    const key =
+      tier +
+      "/" +
+      id +
+      (a.actions?.length || a.route ? "/" + batches.size : "");
     if (!batches.has(key)) batches.set(key, { id, tier, actors: [] });
     const root = new T.Object3D();
     root.position.set(a.x, a.y, a.z);
@@ -222,7 +230,7 @@ export function sculptedGroup(
   }
   for (const { id, tier, actors } of batches.values()) {
     const actor = actors[0];
-    const geo = prepare(book[tier].get(id), models[id].parts, actor, hero);
+    const geo = prepare(book[tier].get(id), models[id].parts, actor, hero, id);
     const instances = instanceGeometry(
       id,
       actors.flatMap((s) => s.root.matrix.elements),
@@ -246,14 +254,17 @@ export function sculptedGroup(
     const hull = inkHull(mesh, pen);
     group.add(hull);
     if (tier === "far") continue;
-    if (
-      actor.joints.size ||
-      actors.some((s) => s.a.route || s.a.actions?.length)
-    ) {
+    // Animated crowns and idle formations share one deformation. Their
+    // roots remain in the original instance buffer until they actually move.
+    const moveRoots = actors.some(
+      ({ a }) => a.route || a.actions?.length || a.model === "ship",
+    );
+    if (actor.joints.size || moveRoots) {
       mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      if (moveRoots) mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       moving.push({
         actors,
+        moveRoots,
         mesh,
         deform: actor.joints.size ? bindPose(mesh, hull, actor) : null,
       });
@@ -263,12 +274,14 @@ export function sculptedGroup(
     count: ids.size,
     parts: placements.length,
     update(now) {
-      for (const { actors, mesh, deform } of moving) {
-        for (let i = 0; i < actors.length; i++) {
-          animate(actors[i], now);
-          mesh.setMatrixAt(i, actors[i].root.matrix);
-        }
-        mesh.instanceMatrix.needsUpdate = true;
+      for (const { actors, moveRoots, mesh, deform } of moving) {
+        if (moveRoots) {
+          for (let i = 0; i < actors.length; i++) {
+            animate(actors[i], now);
+            mesh.setMatrixAt(i, actors[i].root.matrix);
+          }
+          mesh.instanceMatrix.needsUpdate = true;
+        } else animate(actors[0], now);
         deform?.();
       }
     },

@@ -1,4 +1,5 @@
 import { sculptedGroup } from "./sculpt.mjs";
+import { bindSoldier } from "./formation-rig.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { instanceGeometry } from "../vendor/runtime.mjs";
 import { inkHull, response } from "./ink.mjs";
@@ -47,46 +48,11 @@ function pose(j, time, s) {
     pivot: [px, py, pz],
     local,
   } = j;
-  const breeze = Math.sin(time * 2.43 + s.phase),
-    breath = Math.sin(time * 1.94 + s.phase);
-  const gait = Math.sin(time * (s.gallop ? 17 : 13) + s.phase) * s.speed;
+  const breeze = Math.sin(time * 2.43 + s.phase);
   let pitch = 0,
     yaw = 0,
     roll = 0;
   switch (name) {
-    case "footL":
-    case "legFL":
-    case "legBR":
-      pitch = gait * 0.53;
-      break;
-    case "footR":
-    case "legFR":
-    case "legBL":
-      pitch = -gait * 0.53;
-      break;
-    case "rider":
-    case "infantry":
-      pitch = breath * 0.025 + s.speed * 0.11 + s.strike * 0.165 - s.hit * 0.18;
-      break;
-    case "weapon":
-      pitch = s.strike * 1.14 - s.hit * 0.33 + breath * 0.035 - s.rally * 0.68;
-      roll = s.strike * 0.41;
-      break;
-    case "shield":
-      pitch = s.hit * 0.4 + s.strike * 0.26;
-      yaw = breath * 0.09 - s.hit * 0.47;
-      break;
-    case "neck":
-      pitch = breath * 0.054 + Math.abs(gait) * 0.15 + s.strike * 0.18;
-      yaw = 0.042 * breeze;
-      break;
-    case "tail":
-      roll = breeze * 0.19;
-      pitch = 0.23 * s.speed;
-      break;
-    case "cape":
-      pitch = 0.07 + breeze * 0.061 + 0.6 * s.speed;
-      break;
     case "flag":
       yaw = breeze * 0.22 + Math.sin(time * 4.2 + s.phase) * 0.068;
       pitch = 0.095 * breeze;
@@ -115,6 +81,19 @@ function pose(j, time, s) {
   e[14] = pz - (e[2] * px + e[6] * py + e[10] * pz);
   if (!s.sculpted) local.premultiply(s.root.matrix);
 }
+const lengths = new WeakMap();
+function patrolLength(path) {
+  if (!lengths.has(path)) {
+    let length = 0;
+    for (let i = 1; i < path.length; i++)
+      length += Math.hypot(
+        path[i][0] - path[i - 1][0],
+        path[i].at(-1) - path[i - 1].at(-1),
+      );
+    lengths.set(path, length);
+  }
+  return lengths.get(path);
+}
 const smooth = (x) => x * x * (3 - 2 * x);
 function animateFormation(s, now) {
   const { a, root } = s,
@@ -122,7 +101,7 @@ function animateFormation(s, now) {
   root.position.set(a.x, a.y, a.z);
   root.rotation.set(0, a.yaw ?? 0, 0);
   root.scale.setScalar(a.scale);
-  s.speed = s.strike = s.hit = s.rally = 0;
+  s.speed = s.strike = s.hit = s.rally = s.windup = s.brace = s.travel = 0;
   if (a.route) {
     const phase = time * 0.38 + s.phase,
       t = 0.5 - 0.5 * Math.cos(phase);
@@ -135,7 +114,10 @@ function animateFormation(s, now) {
     root.rotation.y =
       Math.atan2(X - x, Z - z) +
       Math.PI * (0.5 - 0.5 * Math.tanh(8 * Math.sin(phase)));
-    s.speed = 0.75 * Math.abs(Math.sin(phase));
+    s.speed = Math.min(1, Math.abs(Math.sin(phase)) * 2.8);
+    // Distance along the outward and homeward patrol, continuous at turns.
+    s.travel =
+      ((Math.sin(phase) >= 0 ? t : 2 - t) * patrolLength(a.route)) / a.scale;
   }
   if (a.model === "ship") {
     root.position.y += Math.sin(time * 2.1 + s.phase) * 0.023;
@@ -144,6 +126,12 @@ function animateFormation(s, now) {
   for (const event of a.actions ?? []) {
     const t = (now - event.at) / event.ms;
     if (t >= 1) continue;
+    // A defender sets its shield before the scheduled impact. Future
+    // movement still contributes the remaining offset to the board position.
+    if (t < 0 && event.kind === "hit") {
+      if (t > -0.48) s.brace = Math.max(s.brace, smooth(1 + t / 0.48));
+      continue;
+    }
     const f = Math.max(0, t),
       pulse = Math.sin(f * Math.PI);
     if (event.path) {
@@ -154,12 +142,30 @@ function animateFormation(s, now) {
       const [x, z] = path[i],
         [X, Z] = path[i + 1],
         end = path.at(-1);
-      root.position.x += x + (X - x) * u - end[0];
-      root.position.z += z + (Z - z) * u - end[1];
-      s.speed = Math.min(1, pulse * 3);
-      root.position.y +=
-        s.speed * Math.abs(Math.sin(time * 15 + s.phase)) * 0.048;
-      const angle = Math.atan2(X - x, Z - z) - root.rotation.y;
+      let dx = X - x,
+        dz = Z - z;
+      root.position.x += x + dx * u - end[0];
+      root.position.z += z + dz * u - end[1];
+      // Ease around a bend inside the intermediate hex. Position and
+      // tangent come from the same quadratic, so the rider never snaps.
+      const knot = Math.round(k),
+        inset = 0.18,
+        offset = k - knot;
+      if (knot > 0 && knot < path.length - 1 && Math.abs(offset) < inset) {
+        const [ax, az] = path[knot - 1],
+          [bx, bz] = path[knot],
+          [cx, cz] = path[knot + 1];
+        const w = (offset + inset) / (2 * inset);
+        const bend = (inset - Math.abs(offset)) ** 2 / (4 * inset);
+        root.position.x += (cx - 2 * bx + ax) * bend;
+        root.position.z += (cz - 2 * bz + az) * bend;
+        dx = (bx - ax) * (1 - w) + (cx - bx) * w;
+        dz = (bz - az) * (1 - w) + (cz - bz) * w;
+      }
+      if (t < 0) continue;
+      s.speed = smooth(Math.min(1, pulse * 2.25));
+      s.travel = (smooth(f) * patrolLength(path)) / a.scale;
+      const angle = Math.atan2(dx, dz) - root.rotation.y;
       root.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * s.speed;
     } else if (event.kind === "raise") {
       root.position.y -= 0.48 * (1 - smooth(f));
@@ -171,24 +177,41 @@ function animateFormation(s, now) {
       root.scale.multiplyScalar(1 - f * f);
     } else if (event.kind === "rally") s.rally = pulse;
     else if (event.kind === "strike" || event.kind === "hit") {
-      const hit = event.kind === "hit",
-        distance =
-          pulse *
-          (hit ? 0.14 : event.ranged ? 0.055 : event.charge ? 0.52 : 0.3);
+      const hit = event.kind === "hit";
+      if (t < 0) continue;
+      const peak = hit ? 0.26 : event.ranged ? 0.23 : 0.46;
+      const load = hit || event.ranged ? 0 : 0.185;
+      const action =
+        f < peak
+          ? smooth(Math.max(0, (f - load) / (peak - load)))
+          : 1 - smooth((f - peak) / (1 - peak));
+      const windup = f < peak && load ? Math.sin((Math.PI * f) / peak) ** 2 : 0;
+      const distance =
+        action *
+          (hit ? 0.14 : event.ranged ? 0.055 : event.charge ? 0.52 : 0.3) -
+        windup * 0.045;
       root.position.x += event.x * distance;
       root.position.z += event.z * distance;
-      if (hit) s.hit = pulse;
-      else {
+      if (hit) {
+        s.hit = action;
+        s.brace = Math.max(s.brace, 1 - smooth(f));
+      } else {
         const angle = Math.atan2(event.x, event.z) - root.rotation.y;
         root.rotation.y +=
-          Math.atan2(Math.sin(angle), Math.cos(angle)) * Math.min(1, pulse * 2);
-        s.strike = pulse;
+          Math.atan2(Math.sin(angle), Math.cos(angle)) *
+          smooth(Math.min(1, pulse * 2));
+        s.strike = action;
+        s.windup = windup;
       }
     }
   }
   if (a.retired && now >= a.retired) root.scale.setScalar(0.00001);
   root.updateMatrix();
-  for (const j of s.joints.values()) pose(j, time, s);
+  if (s.articulate) {
+    s.articulate(time);
+    if (!s.sculpted)
+      for (const j of s.joints.values()) j.local.premultiply(s.root.matrix);
+  } else for (const j of s.joints.values()) pose(j, time, s);
 }
 export function populate(group, models, placements, surface, rig, options) {
   if (options.book)
@@ -232,6 +255,7 @@ export function populate(group, models, placements, surface, rig, options) {
           : a.scale < 0.56
             ? Math.min(1, quality)
             : quality);
+    const binding = bindSoldier(entity, id, models[id].parts);
     for (const p of models[id].parts) {
       const info = p.metadata;
       if (info.detail > level) continue;
@@ -248,8 +272,8 @@ export function populate(group, models, placements, surface, rig, options) {
       part.scale.fromArray(p.transform.scale);
       part.updateMatrix();
       const world = new T.Matrix4().multiplyMatrices(root.matrix, part.matrix);
-      let joint;
-      if (moving) {
+      let joint = binding?.get(p);
+      if (!joint && moving) {
         const k = info.rig + "/" + info.pivot.join(",");
         if (!entity.joints.has(k))
           entity.joints.set(k, {
