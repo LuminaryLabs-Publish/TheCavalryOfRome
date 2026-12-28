@@ -1,3 +1,15 @@
+# Shadow continuity
+
+[Play](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Lighting fix](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/1a53064d76f17d915ecebf2ac8849f9c68c29d75) · [Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52194177825) · [Reproduce](tools/README.md#shadow-continuity)
+
+After four simulated 450 ms frame intervals, the old renderer disabled the entire shadow map. It also stopped trees casting shadows when they switched to the distant meshes. Shadows now follow the player’s **High detail and shadows** setting. During a slowdown the game reuses its 2,048 × 2,048 shadow map between idle updates, refreshing it every 340 ms instead of 170 ms. Combat updates it on every action frame and once more when the unit comes to rest.
+
+Chromium with SwiftShader passed on WebGL2 and WebGPU. The Sabine Road kept 357 of 357 distant trees casting at reduced quality. The [march into Tibur](review/shadows/encounter.png) kept 274 of 274. All 149 automated tests passed three times. These controlled frame intervals test the switch between quality levels. Physical device frame rates remain unmeasured.
+
+| Under load | Player disables shadows | Player restores shadows |
+| --- | --- | --- |
+| ![Shadows remain under load](review/shadows/slow4.png) | ![Manual setting off](review/shadows/disabled.png) | ![Manual setting on again](review/shadows/restored.png) |
+
 # Commanding the road to Tibur
 
 [Play the campaign](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Game revision](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/fdc6d8d1d6c017a93a5021ca8ba7028ce4125ed2) · [GitHub Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52190671250) · [Check results](review/command/checks.json) · [Reproduce the tests](tools/README.md)
