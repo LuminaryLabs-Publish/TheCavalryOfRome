@@ -1,4 +1,4 @@
-"""Exercise the real scenery service through 24 scene swaps on one renderer.
+"""Exercise the scenery service through 24 scene swaps or 12 rides on one renderer.
 
 Set CHROMIUM and optional CAPTURE. The harness lives outside the deployed tree.
 Use a validated fixtures.mjs file via FIXTURES, or generate checkpoints here.

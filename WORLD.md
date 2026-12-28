@@ -2,9 +2,19 @@
 
 [Play the browser build](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Source for the published game](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/6ac2dbb8227947c4b6a1e01c91a6e59918ff688f) · [Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52227764768) · [Production spine](.agent/cavalry-of-rome-spine-v1.0.0.jsonl)
 
-## First ride
+## Mounted reconnaissance
 
-Select **New campaign**. Open Tibur’s flag before marching. The gold road climbs beside a higher left flank. The middle is lower, so check the sight line before committing skirmishers. A cavalry charge needs room to run and a target ahead. Open the selected formation to inspect support and fatigue. You can skip the ride with Space or a tap. At camp, look at the town’s grain and damaged roads before deciding where to send a patrol.
+Choose **Ride** at Tibur and steer down the East Ridge approach. A route marker measures distance in meters. Open **Atlas** to select a local flag or one of the twelve theater bases. The marker turns the camera toward that place. Getting there is up to you. You can cross a boundary, explore and turn around without spending a day. Use the flag menu’s explicit deployment choice if you want a different starting point.
+
+The original surveys share some coordinates. The riding atlas moves each theater into a separate frame and blends the hills between them. The 120 battlefields keep their own survey transforms. Every ground tile has 48 subdivisions per side, a one-sample border for surface normals and a shared global lattice. The horse follows the rendered triangles. The renderer keeps a five-by-five window and recycles terrain outside it. The 3D view uses the existing sculpted rider and scenery. The simplified board remains playable without roaming.
+
+The campaign and its expedition keep separate orders and separate local riding positions. Crossing a frontier on horseback only scouts it. After a treaty, defeat or victory, confirm one of the four border roads to transfer the army. The riding origin changes by an exact sector width or depth. Camera, travel, surface and grove locations remain aligned. **Engage** switches to the tactical board, and the report returns to the saddle when the war continues.
+
+[Italia approach](review/riding/north.jpg) · [Across the line in Sicilia](review/riding/beyond.jpg) · [Mounted atlas](review/riding/compass.jpg)
+
+## First battle
+
+Select **New campaign**. Open Tibur’s flag before marching. The gold road climbs beside a higher left flank. The middle is lower, so check the sight line before committing skirmishers. A cavalry charge needs room to run and a target ahead. Open the selected formation to inspect support and fatigue. You can skip the automatic march animation with Space or a tap. At camp, look at the town’s grain and damaged roads before deciding where to send a patrol.
 
 ![Tibur after the first move, captured in Chromium](review/world/tibur.jpg)
 
@@ -31,6 +41,7 @@ Nexus 0.0.7 supplies the engine, Sequence execution, domain services, object reg
 | Sequence documents | Responsibility |
 | --- | --- |
 | `theater.nexus`, `landscape.nexus`, `routes.nexus` | Resolve the regional plan and site, read heights and reject a disconnected battlefield. |
+| `roam.nexus`, `range.nexus` | Place the surveys, join their roads and stream terrain, water, obstacles and groves as the scout moves. |
 | `field.nexus`, `maneuver.nexus`, `siege.nexus` | Deploy the formations, forecast legal orders, price and resolve a siege. |
 | `settlement.nexus`, `aftermath.nexus`, `frontier.nexus` | Settle daily accounts, commit losses once and seed the next war. |
 | `atelier.nexus`, `scenery.nexus`, `effects.nexus` | Supply model families, placement, relief, light and impact samples to the presentation service. |
@@ -53,9 +64,9 @@ Nexus 0.0.7 supplies the engine, Sequence execution, domain services, object reg
 
 The ground check sampled 7,320 playable centers and 1,920 settlement corners. The largest measured corner gap was below 0.000001 world units. The frontier check used 10,000 seeds with 2,475 distinct measured signatures and 1,000 neighbor comparisons. In a separate 100-war simulation, 12,885 orders produced 297 battles, 53 capital victories, 40 treaties and seven defeats. Its revisited circuit reached 16,721 bytes at the measured settlement checkpoints. A 10,000-turn absence produced the same civil ledger as advancing one turn at a time.
 
-## Three final audits
+## Earlier campaign audits
 
-1. **Scope.** Trace the seven goals above to the active game and [domain map](DOMAINS.md). Continuous free movement, fully shared landmark geometry, independent private-kit reproduction and physical-device art approval remain open.
+1. **Scope.** Trace the seven goals above to the active game and [domain map](DOMAINS.md). The mounted update covers free movement. Fully shared landmark geometry, independent private-kit reproduction and physical-device art approval remain open.
 2. **Reconstruction.** A clean export passed 181 tests with zero skips. Rebuilding the pinned engine reproduced the shipped runtime byte for byte. The existing graphics provider was reused. See [reproduction commands](tools/README.md) and [machine-readable results](review/world/qualification.json) and [audit findings](review/world/audits.md).
 3. **Published entry.** The existing Pages job succeeded. A byte comparison matched 138 web files plus three mesh packs and one font. After fixing the survey, both changed files were checked again. The live WebGL2 route reached Tibur. The repeated live Chromium run on the simplified board opened the flag, marched into Tibur, continued an earned victory, opened credits and copied veterans without changing the story save. No workflow changed.
 

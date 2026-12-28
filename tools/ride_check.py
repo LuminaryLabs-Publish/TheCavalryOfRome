@@ -1,5 +1,5 @@
-"""Check first orders, non-mutating scouting, campaign isolation and an old victory.
-Use BASE_URL for the served deployment. With no arguments this exercises local WebGL2.
+"""Exercise the riding controls in the shipped player. Pass seam, frontier or phone
+to check a story boundary, a treaty crossing or the 390-pixel viewport.
 """
 import functools,os,sys,threading,json,subprocess
 from pathlib import Path
@@ -16,7 +16,7 @@ fallback='fallback' in sys.argv
 with sync_playwright() as p:
     flags=['--disable-gpu'] if fallback else ['--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-gpu-watchdog','--disable-dev-shm-usage']
     browser=p.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=flags)
-    page=browser.new_page(viewport={'width':720,'height':612},ignore_https_errors=bool(os.getenv('BASE_URL')))
+    page=browser.new_page(viewport=({"width":390,"height":790} if "phone" in sys.argv else {"width":720,"height":612}),ignore_https_errors=bool(os.getenv('BASE_URL')))
     page.set_default_timeout(120000)
     errors=[]
     page.on('console',lambda m:errors.append(m.text[:360]) if m.type=='error' or 'March view interrupted' in m.text else None)
@@ -80,6 +80,8 @@ with sync_playwright() as p:
     else:
         click('begin');click('start-normal')
         page.wait_for_selector('.place')
+    if "phone" in sys.argv:
+        assert page.evaluate("innerWidth===390")
     original=state()
     def snap(label):
         data=page.evaluate('GameHost.stats().ride')
@@ -110,7 +112,15 @@ with sync_playwright() as p:
         page.wait_for_function("GameHost.stats().ride.tiles===25 && GameHost.stats().ride.pending===0")
         after=snap("beyond")
         assert state()==original
+        page.locator("[data-chart]").click()
+        page.wait_for_selector("#ride-chart")
+        if os.getenv("CAPTURE"):
+            page.screenshot(path=str(Path(os.environ["CAPTURE"])/"compass.jpg"),quality=90)
+        assert page.locator("#ride-chart .stops button").count()==11
+        assert page.evaluate("document.querySelector('#ride-chart').scrollWidth<=document.querySelector('#ride-chart').clientWidth")
         if frontier:
+            assert page.locator("#ride-chart .regions button").count()==5
+            page.locator("[data-hide]").click()
             page.locator("[data-enter]").click()
             page.wait_for_function("GameHost.stats().ride?.ready && GameHost.stats().ride.region==='front/276/1/0'")
             moved=snap("east")
@@ -119,6 +129,10 @@ with sync_playwright() as p:
             assert state()["frontier"]["serial"]==2
             assert page.evaluate("localStorage.getItem('rome.1')===null")
         else:
+            assert page.locator("#ride-chart .regions button").count()==12
+            page.locator("#ride-chart .regions button",has_text="Italia").click()
+            assert page.locator("[data-bearing] b").inner_text()=="Italia"
+            assert state()==original
             assert after["created"]>=30
             assert after["region"]=="story/0"
         print("Mounted crossing passed",target,flush=True)

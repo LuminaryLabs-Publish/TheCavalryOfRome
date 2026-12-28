@@ -63,3 +63,17 @@ FIXTURES=/tmp/rome-campaign.json python tools/road_check.py fallback
 The road check opens the survey and marches into Tibur. With FIXTURES set it also loads the earned victory, opens credits and checks that a frontier inherits the veterans while preserving the story slot. BASE_URL selects an already hosted copy. The world check starts from the title, negotiates a treaty, crosses east, reloads the exact saved encounter, takes an order and withdraws. WORLD_WIDTH sets the WebGL viewport width. CAPTURE can point to a directory for frontier screenshots.
 
 The historical `traverse.mjs frontier` argument selects the shorter **authored** story route. Use `frontier-check.mjs` for generated wars. It checks neighboring surfaces, signatures, occupancy, activity after long absences and 100 consecutive wars. On a failed chapter, the campaign replay changes the approach and stance on retry without changing difficulty or granting resources.
+
+## Mounted terrain
+
+Use Chromium with Playwright. Set CHROMIUM if it lives outside Playwright’s normal installation. Run each browser check separately on a software renderer.
+
+```sh
+node --test cavalry-of-rome/tests/ride.test.mjs
+python tools/ride_check.py
+python tools/ride_check.py seam phone
+python tools/ride_check.py frontier
+python tools/atlas_check.py ride
+```
+
+The first browser journey starts a fresh story, moves in Tibur, leaves, resumes, engages and withdraws through the report. The next two restore positions just short of a border and cross it using movement input. The frontier fixture earns its treaty through the command service. The atlas check opens earned map checkpoints on the same renderer. Set FIXTURES to an existing fixtures.mjs export to reuse the checkpoints. Add webgpu to the atlas command to request that provider. CAPTURE points to an existing screenshot directory.
