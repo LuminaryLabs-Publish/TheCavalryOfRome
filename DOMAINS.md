@@ -1,6 +1,6 @@
 # NexusEngine coverage
 
-The 0.0.7 branch at ca2a2584b3d173b245a11101ecf7abd0c8fd968b lists 28 top-level domains in src/core-domains/catalog.js. The package and release constant still identify 0.0.5. The public MIT runtime is bundled from that branch. This table distinguishes native engine execution, game-owned code, providers and remaining scope. A domain appearing in the catalog does not prove a service is installed.
+The 0.0.7 branch at 7f5f0125d267c2b42e067b9f914b9d0c8bec60b3 lists 28 top-level domains in src/core-domains/catalog.js. The package and release constant identify 0.0.7. The public MIT runtime is bundled from that branch. This table distinguishes native engine execution, game-owned code, providers and remaining scope. A domain appearing in the catalog does not prove a service is installed.
 
 The campaign owns a single order stream. The installed campaign service rejects invalid transitions before committing its next state. The orders and presentation services connect the browser. Five typed Sequence documents resolve maps, deployments, model families, landscape placement and impact samples. The 3D adapter turns model parts into batches of meshes. The previous lane experiment, tactical demo and standalone multiplayer code are retained for compatibility.
 

@@ -10,7 +10,7 @@ Before your first march, open the [War council](review/command/webgpu-council.jp
 
 Select the cavalry and point to a destination to see their route. Double chevrons mark a charge. In the 3D view, press **I** or use the crosshair to [inspect the selected formation](review/command/webgpu-inspection.jpg). Use it again to return to the overview.
 
-Start the static host with `cd cavalry-of-rome && npm start`. Run `npm test` in that directory. See [the production plan](plan.md) and [the active spine](.agent/cavalry-of-rome-spine-v0.0.1.jsonl).
+Start the static host with `cd cavalry-of-rome && npm start`. Run `npm test` in that directory. See [the production plan](plan.md) and [the active spine](.agent/cavalry-of-rome-spine-v1.0.0.jsonl).
 
 [Modeling guide](art/README.md) · [Controls](cavalry-of-rome/README.md) · [Review evidence](REVIEW.md) · [Engine coverage](DOMAINS.md)
 
