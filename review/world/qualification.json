@@ -1,0 +1,499 @@
+{
+  "gameRevision": "6ac2dbb8227947c4b6a1e01c91a6e59918ff688f",
+  "pagesRun": 52227764768,
+  "gameTree": "5ad023939b7fafdea6f5fcd3100b5e37ddc1e990",
+  "engineVersion": "0.0.7",
+  "engineRebuild": "byte-identical",
+  "graphicsAdapter": "reused",
+  "tests": {
+    "cleanArchive": 181,
+    "workingCopy": 181,
+    "failed": 0,
+    "skipped": 0
+  },
+  "workflowDiff": [],
+  "definitions": {
+    "rome.aftermath": {
+      "path": "aftermath.nexus",
+      "operations": [
+        "rome.record"
+      ]
+    },
+    "rome.atelier": {
+      "path": "atelier.nexus",
+      "operations": [
+        "rome.masonry",
+        "rome.foundry",
+        "rome.landscape",
+        "rome.insignia",
+        "rome.catalog"
+      ]
+    },
+    "rome.impacts": {
+      "path": "effects.nexus",
+      "operations": [
+        "rome.particles"
+      ]
+    },
+    "rome.field": {
+      "path": "field.nexus",
+      "operations": [
+        "rome.deploy"
+      ]
+    },
+    "rome.frontier": {
+      "path": "frontier.nexus",
+      "operations": [
+        "rome.border",
+        "rome.mandate",
+        "rome.victorypaths"
+      ]
+    },
+    "rome.landscape": {
+      "path": "landscape.nexus",
+      "operations": [
+        "rome.original"
+      ]
+    },
+    "rome.maneuver": {
+      "path": "maneuver.nexus",
+      "operations": [
+        "rome.forecast"
+      ]
+    },
+    "rome.routes": {
+      "path": "routes.nexus",
+      "operations": [
+        "rome.connect"
+      ]
+    },
+    "rome.scenery": {
+      "path": "scenery.nexus",
+      "operations": [
+        "rome.survey",
+        "rome.relief",
+        "rome.dress",
+        "rome.light",
+        "rome.meadow"
+      ]
+    },
+    "rome.settlement": {
+      "path": "settlement.nexus",
+      "operations": [
+        "rome.steward",
+        "rome.caravans",
+        "rome.balance"
+      ]
+    },
+    "rome.siege": {
+      "path": "siege.nexus",
+      "operations": [
+        "rome.invest"
+      ]
+    },
+    "rome.theater": {
+      "path": "theater.nexus",
+      "operations": [
+        "rome.provinces"
+      ]
+    }
+  },
+  "scope": "The campaign, WebGPU, WebGL2 and frontier measurements preceded a two-file change to survey CSS and an officer name. The archive suite, live file comparison for both changed files and live scout / credits / inheritance check were repeated on the listed revision.",
+  "terrain": {
+    "sites": 120,
+    "cells": 7320,
+    "corners": 1920,
+    "maxGap": 2.220446049250313e-16,
+    "worst": {
+      "site": "Cures",
+      "model": "watch",
+      "dx": 0.47,
+      "dz": -0.47
+    }
+  },
+  "campaign": [
+    {
+      "mode": "conquest",
+      "retries": 1,
+      "chaptersRetried": {
+        "6": 1
+      },
+      "actions": 5798,
+      "battles": 120,
+      "won": 120,
+      "rounds": 775,
+      "capitals": 12,
+      "orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 4552
+    },
+    {
+      "mode": "frontier",
+      "retries": 0,
+      "chaptersRetried": {},
+      "actions": 3538,
+      "battles": 72,
+      "won": 72,
+      "rounds": 508,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 2727
+    },
+    {
+      "mode": "veteran",
+      "retries": 1,
+      "chaptersRetried": {
+        "9": 1
+      },
+      "actions": 4475,
+      "battles": 72,
+      "won": 72,
+      "rounds": 608,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2658
+    }
+  ],
+  "campaignModeNote": "The traversal named frontier is the short story policy. Generated wars are reported separately.",
+  "standingOrders": [
+    {
+      "mode": "conquest",
+      "retries": 0,
+      "actions": 5431,
+      "battles": 120,
+      "won": 120,
+      "rounds": 776,
+      "capitals": 12,
+      "orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 4456,
+      "council": 0,
+      "councils": 12,
+      "councilReports": 14
+    },
+    {
+      "mode": "conquest",
+      "retries": 0,
+      "actions": 5249,
+      "battles": 120,
+      "won": 120,
+      "rounds": 742,
+      "capitals": 12,
+      "orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 4640,
+      "council": 1,
+      "councils": 12,
+      "councilReports": 42
+    },
+    {
+      "mode": "frontier",
+      "retries": 0,
+      "actions": 3393,
+      "battles": 72,
+      "won": 72,
+      "rounds": 481,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 2843,
+      "council": 0,
+      "councils": 12,
+      "councilReports": 7
+    },
+    {
+      "mode": "frontier",
+      "retries": 0,
+      "actions": 3407,
+      "battles": 72,
+      "won": 72,
+      "rounds": 484,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 2789,
+      "council": 1,
+      "councils": 12,
+      "councilReports": 20
+    },
+    {
+      "mode": "veteran",
+      "retries": 1,
+      "chaptersRetried": {
+        "10": 1
+      },
+      "actions": 4534,
+      "battles": 72,
+      "won": 72,
+      "rounds": 593,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2595,
+      "council": 0,
+      "councils": 12,
+      "councilReports": 8
+    },
+    {
+      "mode": "veteran",
+      "retries": 2,
+      "actions": 4897,
+      "battles": 72,
+      "won": 72,
+      "rounds": 592,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2523,
+      "council": 1,
+      "councils": 12,
+      "councilReports": 19
+    }
+  ],
+  "generatedWars": {
+    "seeds": 10000,
+    "signatures": 2475,
+    "maps": 12,
+    "retries": 0,
+    "crossings": 1000,
+    "maxWorkingSet": 49,
+    "maxBytes": 16721,
+    "campaigns": 100,
+    "orders": 12885,
+    "diplomacy": 40,
+    "capitals": 53,
+    "defeats": 7,
+    "battles": 297,
+    "turns": 10000
+  },
+  "largestSaveScope": "Settlement checkpoints on a revisiting circuit.",
+  "firstEncounters": [
+    {
+      "theater": 1,
+      "site": "Tibur",
+      "bridges": 0
+    },
+    {
+      "theater": 2,
+      "site": "Tyndaris",
+      "bridges": 0
+    },
+    {
+      "theater": 3,
+      "site": "Dertosa",
+      "bridges": 0
+    },
+    {
+      "theater": 4,
+      "site": "Hasta",
+      "bridges": 0
+    },
+    {
+      "theater": 5,
+      "site": "Matisco",
+      "bridges": 0
+    },
+    {
+      "theater": 6,
+      "site": "Novaesium",
+      "bridges": 3
+    },
+    {
+      "theater": 7,
+      "site": "Tibiscum",
+      "bridges": 0
+    },
+    {
+      "theater": 8,
+      "site": "Maroneia",
+      "bridges": 3
+    },
+    {
+      "theater": 9,
+      "site": "Nicaea",
+      "bridges": 0
+    },
+    {
+      "theater": 10,
+      "site": "Seleucia",
+      "bridges": 0
+    },
+    {
+      "theater": 11,
+      "site": "Sabratha",
+      "bridges": 0
+    },
+    {
+      "theater": 12,
+      "site": "Portus",
+      "bridges": 3
+    }
+  ],
+  "lighting": {
+    "normal": {
+      "provider": "WebGL2",
+      "limited": false,
+      "screen": "map",
+      "shadows": true,
+      "width": 2048,
+      "far": 515,
+      "casting": 515
+    },
+    "slow1": {
+      "provider": "WebGL2",
+      "limited": false,
+      "screen": "map",
+      "shadows": true,
+      "width": 2048,
+      "far": 515,
+      "casting": 515
+    },
+    "slow2": {
+      "provider": "WebGL2",
+      "limited": false,
+      "screen": "map",
+      "shadows": true,
+      "width": 2048,
+      "far": 515,
+      "casting": 515
+    },
+    "slow3": {
+      "provider": "WebGL2",
+      "limited": false,
+      "screen": "map",
+      "shadows": true,
+      "width": 2048,
+      "far": 515,
+      "casting": 515
+    },
+    "slow4": {
+      "provider": "WebGL2",
+      "limited": true,
+      "screen": "map",
+      "shadows": true,
+      "width": 2048,
+      "far": 696,
+      "casting": 696
+    },
+    "disabled": {
+      "provider": "WebGL2",
+      "limited": true,
+      "screen": "map",
+      "shadows": false,
+      "width": 2048,
+      "far": 696,
+      "casting": 696
+    },
+    "restored": {
+      "provider": "WebGL2",
+      "limited": true,
+      "screen": "map",
+      "shadows": true,
+      "width": 2048,
+      "far": 696,
+      "casting": 696
+    },
+    "encounter": {
+      "provider": "WebGL2",
+      "limited": true,
+      "screen": "battle",
+      "shadows": true,
+      "width": 2048,
+      "far": 305,
+      "casting": 305
+    }
+  },
+  "browser": {
+    "local": "Chromium software WebGPU, WebGL2 and simplified board",
+    "live": "WebGL2 march and simplified board victory, credits, frontier",
+    "filesCompared": 142,
+    "changedFilesRechecked": 2,
+    "geometryWidths": [
+      390,
+      756
+    ],
+    "issues": [
+      "Concurrent software run crashed",
+      "One software reload timed out",
+      "Isolated 650x650 traversal passed",
+      "Hardware frame pacing and long sessions remain unqualified"
+    ]
+  }
+}

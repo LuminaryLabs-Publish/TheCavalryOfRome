@@ -1,3 +1,7 @@
+# Surveyed world and endless wars
+
+See the [current review](WORLD.md) for the Tibur baseline, campaign and frontier checks, published package and remaining qualification. Earlier results below apply to the revisions they describe.
+
 # Shadow continuity
 
 [Play](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Lighting fix](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/1a53064d76f17d915ecebf2ac8849f9c68c29d75) · [Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52194177825) · [Reproduce](tools/README.md#shadow-continuity)
@@ -144,7 +148,7 @@ Three regression runs each matched 2,505 kit blobs, checked the 28-domain invent
 * WebGPU and WebGL2 rendered the opening, map and combat. Both exercised a charge, reload, closing battle and credits. The 12-theater map and battle sweep ran on WebGL2. The simplified board completed a withdrawal, journal and restart with storage unavailable.
 * The object registry produced 32 settlement variants, 24 formations, six standards and 21 landscape models. Three or four silhouettes per family share instance geometry, material responses, hinge motion and depth-tested ink. A fixed view can be stable while motion still needs independent inspection.
 * Chromium decoded all eight original music loops and twelve effects and ambience files. The mixer uses spatial one-shots and separate buses. The score movements last about 16–18 seconds. They loop with fades.
-* The public NexusEngine 0.0.7 branch is pinned at ca2a2584. Upstream still labels the package 0.0.5. The graphics provider uses Three.js. Source kits remain outside the shipped site. The [existing deployment job](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52180840266) publishes the static folder.
+* The earlier runtime package identified itself as 0.0.5. The graphics provider uses Three.js. Source kits remain outside the shipped site. The [existing deployment job](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52180840266) publishes the static folder.
 
 **Open qualification.** Software rendering was slow, with intervals above 300 ms during some concurrent charge tests. This does not establish 60 fps at desktop 1080p, 30 fps on a physical phone, 4K stability or flicker-free motion on every GPU. Check real devices, long-session memory, high-speed camera paths, independent human play and audio mastering before claiming AAA release quality. The standalone multiplayer server remains a separate deployment.
 

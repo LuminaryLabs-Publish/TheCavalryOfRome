@@ -1,5 +1,7 @@
 # The Cavalry of Rome • Production plan
 
+The [world implementation and qualification record](WORLD.md) tracks the current seven goals, campaign checks and open risks. The earlier production plan follows for context.
+
 ## Commander revision • production order
 
 Baseline e8e98ed passed 110 tests but counted movement cost as distance. Restore the low approach and the commander’s view from GAMEPLAN.md, retain legal campaign orders and restore stored games. Keep the public static host and its existing workflows. Start with the road to Tibur. Expand only the shared systems through all twelve theaters. See [the review](REVIEW.md) for evidence and limitations.

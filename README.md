@@ -6,6 +6,12 @@ Command a Roman cavalry wing across a branching campaign. Win ground on a strate
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Blender source](art/Miniatures.blend) · [Model gallery](review/sculpt/gallery.jpg) · [Tree study](review/sculpt/trees.png) · [Close view of the Sabine Road](review/sculpt/sabine-close.jpg)
 
+Open Tibur’s gold flag to see the slope, road and obstacles before you commit. In **Camp → Provinces** you can escort the grain trade, repair roads and negotiate passage. At a capital, open its flag to choose siege terms.
+
+Select **Endless frontier** to start an independent expedition. A completed Roman campaign can send its four most experienced surviving formations into a new war. Settle by treaty or conquest, follow a border road, return to towns that remember you, or retire. Export the expedition from its save menu. The Roman campaign keeps its own slot.
+
+[World systems and validation](WORLD.md) · [Tibur](review/world/tibur.jpg) · [Frontier](review/world/front-start.jpg) · [Treaty](review/world/front-treaty.jpg)
+
 Before your first march, open the [War council](review/command/webgpu-council.jpg). Guard the grain carts to regain supply after a victory with a surviving legion, or race ahead for extra Command in Wedge battles. The first march locks your choice for that theater. You can also march without a standing order.
 
 Select the cavalry and point to a destination to see their route. Double chevrons mark a charge. In the 3D view, press **I** or use the crosshair to [inspect the selected formation](review/command/webgpu-inspection.jpg). Use it again to return to the overview.
