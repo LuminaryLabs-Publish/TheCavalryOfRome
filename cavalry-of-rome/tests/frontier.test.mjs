@@ -244,6 +244,16 @@ test("completed story forks a capped cadre while retaining lifetime records", as
   assert.equal(expedition.roster.length, 4);
   assert.equal(expedition.frontier.veterans["ala-1"], 120);
   assert.equal(expedition.frontier.veterans["ala-2"], 24);
+  // A refit renumbers deployment slots. Officers must keep their own standard.
+  assert.equal(expedition.roster[1].standard,"0/5");
+  const duplicate=structuredClone(expedition);
+  duplicate.roster[1].standard="0/1";
+  assert.throws(()=>validate(duplicate));
+  await act(game,"frontier-works");
+  await act(game,"frontier-pact");
+  const next=await act(game,"frontier-cross",{direction:"north"});
+  assert.equal(next.roster[1].standard,"0/5");
+  assert.deepEqual((await open(next)).getState().roster,next.roster);
   const returned = await act(game, "frontier-story", {
     state: JSON.parse(before),
   });

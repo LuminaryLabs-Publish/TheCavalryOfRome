@@ -1,5 +1,5 @@
 import {frontierOps,frontierCommand,frontierMap,validateFrontier} from "./frontier.mjs";
-import {logisticsOps,validHistory} from "./logistics.mjs";
+import {logisticsOps,validHistory,standardOf,validStandard} from "./logistics.mjs";
 import { settlementOps, updateRealm, validRealm } from "./settlement.mjs";
 import { militaryOps, military, validMilitary } from "./maneuver.mjs";
 import { landscapeOp, validLand } from "./landscape.mjs";
@@ -135,11 +135,13 @@ export function validate(s) {
       s.roster.every(
         (u) =>
           ranks.includes(u.type) &&
+          (u.standard===undefined || validStandard(u.standard)) &&
           integer(u.wins ?? 0, 0, 120) &&
           integer(u.hp, 1, capacity(u)) &&
           /^ala-\d+$/.test(u.id),
       ) &&
-      new Set(s.roster.map((u) => u.id)).size === s.roster.length,
+      new Set(s.roster.map((u) => u.id)).size === s.roster.length &&
+      new Set(s.roster.map(u=>standardOf(u,s.frontier?.serial))).size === s.roster.length,
     "Invalid formations",
   );
   check(
@@ -703,6 +705,17 @@ export async function openGame({ theater, field, landscape, settlement, maneuver
     kit("campaign", () => ({
       getState: () => clone(current),
       getMap: () => clone(world),
+      // Preview the same immutable factory inputs used at deployment. Nothing advances.
+      async scout(){
+        const s=current, map=world;
+        if(!terrain || !roads || s.phase!=="map" || route(s,s.target)!=="Open")return null;
+        const {battle}=await fields.run({orders:{chapter:s.chapter,target:s.target,
+          roster:s.roster,stance:s.stance,difficulty:s.difficulty,reinforced:guardedRoad(s)===s.target,
+          ...(s.frontier?{frontier:s.frontier}:{})}});
+        const {land}=await terrain.run({request:{chapter:s.chapter,target:s.target,
+          features:battle.board.featureCells,site:map.sites[s.target],frontier:map.frontier||null}});
+        return {...land,routes:(await roads.run({request:{land}})).route};
+      },
       async command(a) {
         check(!busy, "Wait for the current order");
         busy = true;

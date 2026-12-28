@@ -1,5 +1,6 @@
 // One active war is a normal campaign chapter. World addresses, pact history,
 // lifetime statistics and the changing frontier have their own versioned state.
+import { standardOf } from "./logistics.mjs";
 import { mapFor } from "./war.mjs";
 import { provinceState } from "./settlement.mjs";
 import { digest, neighbors, provinceKey, sectorAt } from "./frontier-map.mjs";
@@ -232,6 +233,7 @@ async function muster(ctx, f, source, travel = 0) {
   f.outcome = null;
   f.briefing = true;
   s.frontier = f;
+  if (source?.frontier && source.history) s.history = source.history;
   const previous = f.history[0]?.outcome;
   // Refit a small cadre. Renumber the local roster so neither serial nor
   // the story save's win cap can eventually strand the player.
@@ -246,6 +248,7 @@ async function muster(ctx, f, source, travel = 0) {
     s.roster[i] = {
       id,
       type: unit.type,
+      standard: standardOf(unit, source?.frontier?.serial === undefined ? 0 : f.serial-1),
       wins,
       hp: 6 + Number(wins >= 3) + Number(wins >= 8),
     };

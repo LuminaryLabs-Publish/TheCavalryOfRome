@@ -1,3 +1,5 @@
+import {standardOf,standardName,lossesFor} from "./logistics.mjs";
+import {fieldSurvey} from "./recon.mjs";
 import * as frontierUI from "./frontier-view.mjs";
 import {validate} from "./campaign.mjs";
 import { provinceButton, provinceReport, provinceAction } from "./settlement-view.mjs";
@@ -303,7 +305,7 @@ function strategic() {
       : selected && !order.complete
         ? order.title + " · " + order.progress
         : first
-          ? "Choose a gold flag, then march."
+          ? "Open the flag for a field survey."
           : mission(s.chapter, v.i)[0] + " · +12 denarii";
   const goal = ready
     ? s.supply && s.roster.length
@@ -359,12 +361,16 @@ function strategic() {
     "</div></section>"
   );
 }
+function officer(unit) {
+ if(!unit)return "";
+ return standardName(standardOf(unit,s.frontier?.serial));
+}
 function quarters() {
   const troops = s.roster
     .map((r) =>
       row(
-        "<strong>" + names[r.type] + (r.wins >= 3 ? " ★" : "") + "</strong>",
-        r.hp + "/" + capacity(r) + " strength · " + (r.wins || 0) + " wins",
+        "<strong>" + names[r.type] + (r.wins >= 3 ? " ★" : "") + "<small>"+officer(r)+"</small></strong>",
+        r.hp + "/" + capacity(r) + " strength · " + (s.frontier?.veterans[r.id] ?? r.wins ?? 0) + " wins",
       ),
     )
     .join("");
@@ -396,13 +402,14 @@ function quarters() {
     "quarters",
   );
 }
+let scoutReport="";
 function intel() {
   const p = map.sites[s.target],
     open = route(s, s.target) === "Open",
     order = theaterOrder(s);
   modal(
     p.name + " · " + traits[p.kind],
-    "<p>" +
+    scoutReport+"<p>" +
       (open
         ? "Win " +
           benefits[p.kind] +
@@ -594,7 +601,7 @@ function unitInfo() {
       .filter(Boolean)
       .slice(-6);
   modal(
-    esc(u.label),
+    esc(u.label)+" · "+officer(s.roster.find(r=>r.id===u.id)),
     "<p>" +
       u.strength +
       "/" +
@@ -758,6 +765,7 @@ function displayTitle(show) {
 function report() {
   if(frontierUI.report(s,{modal,btn}))return;
   const r = s.report;
+  const losses=lossesFor(s.history?.entries.at(-1));
   if (s.phase === "report")
     modal(
       r.win ? "Province taken" : "The line broke",
@@ -777,6 +785,7 @@ function report() {
               : "")
           : "Your survivors returned to camp. Review your strength before marching again.") +
         "</p>" +
+        (losses ? block("Lost standards",esc(losses)) : "") +
         provinceReport(s,map) +
         (r.councilEffect ? block("War council", esc(r.councilEffect)) : "") +
         (r.objective ? block("Theater order", esc(r.objective)) : "") +
@@ -792,7 +801,7 @@ function report() {
           : s.day >= (s.difficulty === "normal" ? 19 : 14)
             ? "The enemy closed the roads before your arrival."
             : "You have no troops or money left.") +
-        " Keep your previous chapters and try this theater again.</p>" +
+        " Earlier victories are safe. Try another approach road, recruit a reserve or switch formations before marching again.</p>" +
         btn("retry", "Retry chapter", "primary") +
         btn("title", "Return to title", "link"),
       false,
@@ -945,7 +954,11 @@ function journal() {
           );
         })
         .join("") +
-      "</div><h3>Last reports</h3>" +
+      "</div>" +
+      (s.history?.entries.some(e=>e.lostStandards?.length) ?
+       block("Lost standards", s.history.entries.filter(e=>e.lostStandards?.length).slice(-8).reverse()
+        .map(e=>"<p>"+esc(theaters[e.chapter].names[e.site])+" · "+esc(lossesFor(e))+"</p>").join("")) : "") +
+      "<h3>Last reports</h3>" +
       s.record
         .slice(-12)
         .reverse()
@@ -1097,6 +1110,7 @@ async function paint(events = []) {
   const pickBefore = document.activeElement?.dataset.pick,
     prior = document.activeElement?.dataset.ui,
     offset = panel.scrollTop;
+  scoutReport=fieldSurvey(await game.scout());
   status();
   scene.preview?.([]);
   panel.innerHTML = b ? tactics() : strategic();
@@ -1252,7 +1266,7 @@ async function pick(id) {
 function action(id) {
   if (!id || locked) return;
   sound.unlock();
-  if(frontierUI.action(id,s,{modal,btn,act,storage,readSave,validate,note}))return;
+  if(frontierUI.action(id,s,{modal,btn,act,storage,readSave,validate,note,scoutReport}))return;
   if(provinceAction(id,s,map,modal,act)) return;
   const [cmd, arg] = id.split("-");
   if (

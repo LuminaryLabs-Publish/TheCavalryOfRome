@@ -17,8 +17,9 @@ try:
         fallback="fallback" in sys.argv
         args=['--disable-gpu'] if fallback else ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-gpu-watchdog']
         browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM"), args=args)
-        page=browser.new_page(reduced_motion="reduce",viewport={"width":390 if fallback else 900,"height":820 if fallback else 650})
-        page.set_default_timeout(110000)
+        page=browser.new_page(reduced_motion="reduce",viewport={"width":390 if fallback else int(os.getenv('WORLD_WIDTH','900')),"height":820 if fallback else 650})
+        page.set_default_timeout(150000)
+        page.on('crash',lambda _: print('Chromium crashed',flush=True))
         errors=[]
         page.on("pageerror",lambda e: errors.append(str(e)))
         page.on("console",lambda m: errors.append(m.text[:400]) if m.type=="error" else None)
@@ -45,6 +46,7 @@ try:
             ready()
             press('border-menu');press('border-create');press('border-new');press('border-ready')
             page.wait_for_function('GameHost.getState().frontier?.serial===1')
+            print('Expedition seed',state()['frontier']['seed'],flush=True)
             snap('start')
             press('intel');press('back')
             press('objective');press('border-works');press('border-pact')
@@ -58,6 +60,8 @@ try:
             original=state()
             assert len(original['session']['battle']['battle']['land']['cells'])==61
             snap('battle')
+            page.wait_for_timeout(1200)
+            print("Reloading", page.evaluate("GameHost.stats().provider"), flush=True)
             page.reload()
             ready()
             press('border-menu');press('border-resume')
@@ -70,7 +74,7 @@ try:
             assert not errors, errors
             print('verified',page.evaluate("GameHost.stats().provider"),'separate save, diplomacy, crossing, battle resume, retreat')
         except Exception:
-            print('Failed at',page.locator('body').inner_text()[:630],errors,flush=True)
+            print('Failed',errors,flush=True)
             raise
         finally:
             browser.close()

@@ -469,7 +469,7 @@ export function action(id, s, ui) {
       v = map.sites[s.target];
     modal(
       v.name,
-      "<p>" +
+      (ui.scoutReport || "") + "<p>" +
         benefits[v.kind] +
         " · " +
         mission(s.chapter, v.i)[0] +

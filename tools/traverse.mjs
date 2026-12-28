@@ -27,6 +27,7 @@ const engine = await openGame({
   ...Object.fromEntries(["landscape","routes","settlement","maneuver","siege","aftermath","frontier"].map(k=>[k,read(k)])),
 });
 const campaign = engine.n.campaign;
+const retryChoices = new Map();
 let state = campaign.getState(),
   actions = 0,
   retries = 0;
@@ -56,7 +57,18 @@ while (state.phase !== "victory" && actions < 20000) {
     const open = campaign
       .getMap()
       .sites.filter((x) => route(state, x.i) === "Open");
-    await command("inspect", { i: open.at(mode === "conquest" ? 0 : -1).i });
+    // Repeating a lost chapter with an identical army, route and stance
+    // can repeat the loss indefinitely. Keep the same difficulty and
+    // standing order, vary formations and the approach using public orders.
+    const failed = retryChoices.get(state.chapter) || 0;
+    if (failed && mode === "veteran") {
+      const stance = failed % 3;
+      if (state.stance !== stance) await command("formation", { i: stance });
+      if (failed >= 2) open.sort((a,b) => (b.i === 10) - (a.i === 10) || b.foes-a.foes || a.i-b.i);
+    }
+    const capital = open.find(town => town.i === 10);
+    const town = mode === "conquest" ? open[0] : capital || open.at(-1);
+    await command("inspect", { i: town.i });
     await command("march");
   } else if (state.phase === "battle") await command("delegate");
   else if (state.phase === "report") await command("ack");
@@ -66,6 +78,7 @@ while (state.phase !== "victory" && actions < 20000) {
         mode === "frontier" ? (state.chapter < 2 ? 2 : state.chapter % 3) : 2,
     });
   else if (state.phase === "lost" && retries < 10) {
+    retryChoices.set(state.chapter, (retryChoices.get(state.chapter) || 0) + 1);
     retries++;
     await command("retry");
   } else
@@ -91,6 +104,7 @@ console.log(
   JSON.stringify({
     mode,
     retries,
+    chaptersRetried: Object.fromEntries(retryChoices),
     actions,
     battles: battles.length,
     won: won.length,
