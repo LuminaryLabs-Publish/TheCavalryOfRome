@@ -26,7 +26,7 @@ BOOT = """async () => {
  const {artOps}=await import('./imperium/atelier.mjs');
  const {createVista}=await import('./imperium/vista.mjs');
  const docs={};
- for(const id of ['theater','field','scenery','atelier','effects'])
+ for(const id of ['theater','field','scenery','atelier','effects','landscape','routes','aftermath','settlement','maneuver','siege','frontier'])
    docs[id]=await (await fetch('./imperium/'+id+'.nexus')).json();
  const engine=await openGame({...docs,operations:artOps});
  const view=await createVista(engine,docs,document.querySelector('#view'),

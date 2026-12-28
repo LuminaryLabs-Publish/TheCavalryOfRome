@@ -1,5 +1,6 @@
 import { performCombatAction } from "../tactical/hex-combat.mjs";
-import { support, surveyGrid, sight } from "../tactical/maneuver-rules.mjs";
+import { landSurface } from "./landscape.mjs";
+import { support, surveyGrid, sight, traceRidges } from "../tactical/maneuver-rules.mjs";
 import { assessSiege, applySiege, investments } from "./siege.mjs";
 import { guardedRoad, route } from "./war.mjs";
 
@@ -7,6 +8,9 @@ import { guardedRoad, route } from "./war.mjs";
 // movement, deals damage and gives the opponent its activation.
 function forecast({ board, order }) {
   if (!board.land) return { accepted: true };
+  if (order.type === "deploy") {
+    return { accepted: true, obscured: traceRidges(board.land, landSurface) };
+  }
   const result = performCombatAction(board, order);
   if (!result.accepted) return { accepted: false, reason: result.reason };
   const event = result.events[0];
@@ -72,6 +76,12 @@ export function military(engine, docs = {}) {
       const b = s.session.battle.battle;
       if (b.land) {
         b.posture = s.stance;
+        if (b.land.enabled) {
+          const { result } = await field.run({
+            request: { board: { land: b.land }, order: { type: "deploy" } },
+          });
+          b.obscured = result.obscured;
+        }
         for (const u of b.units) {
           u.fatigue = 0;
           u.runUp = false;
@@ -98,7 +108,7 @@ export function military(engine, docs = {}) {
 }
 
 export function validMilitary(s) {
-  if (s.siege !== undefined && (!s.siege || s.phase !== "map" ||
+  if (s.siege !== undefined && (!s.siege || !["map", "lost"].includes(s.phase) ||
       s.siege.chapter !== s.chapter || !Object.hasOwn(investments, s.siege.plan)))
     return false;
   const b = s.session?.battle?.battle;
@@ -107,6 +117,10 @@ export function validMilitary(s) {
       b.land.cells.length !== 61 || surveyGrid(b).size !== 61 ||
       b.land.cells.some(({ q, r, h }) => !Number.isInteger(q) || !Number.isInteger(r) ||
         Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r)) > 4 || !Number.isFinite(h))) return false;
+  if (b.obscured !== undefined && (!b.obscured || Array.isArray(b.obscured) ||
+      typeof b.obscured !== "object" ||
+      !Object.entries(b.obscured).every(([k,v]) => v === true && /^\d{1,4}$/.test(k) && +k < 6561)))
+    return false;
   if (b.investment !== undefined) {
     if (s.target !== 10 || !b.investment || !Object.hasOwn(investments, b.investment.plan))
       return false;
@@ -150,7 +164,9 @@ export function fieldBrief(b, u) {
     "<p>Climbs slow the ranks. Cavalry needs a clear two-step run and a forward target. " +
     "At 5 fatigue, attacks weaken and charges stop. Rally clears fatigue. " +
     "Roads and nearby legions speed recovery. Scouts expose cover. " +
-    "Attack from opposite sides to break morale.</p>" +
+    "Attack from opposite sides to break morale.</p><p>" +
+    ["Line absorbs morale shock beside allies.", "Wedge can charge up a slightly steeper incline.",
+      "Screen lets skirmishers spot targets one hex farther."][b.posture] + "</p>" +
     (post ? "<p>" + investments[post.plan].title + " · " +
        investments[post.plan].effect.replace("round 4", "round " + post.relief) + "</p>" : "");
 }

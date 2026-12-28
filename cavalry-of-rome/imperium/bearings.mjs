@@ -1,7 +1,7 @@
 import * as T from "../vendor/graphics.mjs";
 // Fixed pools of enamel studs, raised above fields, plinths and bridge decks.
 // Preview routes are advisory. They hold no campaign or combat state.
-export function bearings(parent, dirty) {
+export function bearings(parent, dirty, elevation=()=>0) {
   const pegs = new T.InstancedMesh(
     new T.CylinderGeometry(1, 1, 0.028, 10),
     new T.MeshBasicMaterial({ toneMapped: false }),
@@ -49,7 +49,7 @@ export function bearings(parent, dirty) {
           .makeScale(r, 1, r)
           .setPosition(
             x + (u - x) * t,
-            0.254 + Math.sin(t * Math.PI) * 0.088,
+            0.254 + Math.sin(t * Math.PI) * 0.088 + elevation(x+(u-x)*t,z+(v-z)*t),
             z + (v - z) * t,
           );
         pegs.setMatrixAt(pegs.count, transform);

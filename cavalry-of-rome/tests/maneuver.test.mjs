@@ -161,3 +161,56 @@ test("Flanking · two fronts break a low-morale defender before retaliation", ()
   b.units.push({ ...b.units[0], id: "wing", q: 2, r: 0 });
   assert.match(strikeReport(b, "a", "d"), /enemy routed · Flanked/);
 });
+
+function fortress() {
+  return { chapter: 0, target: 10, phase: "map", day: 8,
+    held: [0, 1, 3, 6, 8], stance: 0, supply: 3, gold: 30, record: [],
+    difficulty: "normal",
+  };
+}
+function activation(t) {
+  const end = dispatchMultiplayerAction(t, t.battle.phase, { type: "end-turn" });
+  assert.equal(end.accepted, true);
+  return end.state;
+}
+test("Sieges · cancellation, failed costs and inaccessible gates never debit an army", async () => {
+  const s = fortress();
+  const before = structuredClone(s);
+  assert.match(siegePanel(s, (id) => id), /siege-breach/);
+  await staff.siege(s, "breach");
+  await staff.siege(s, "cancel");
+  assert.deepEqual(s, before);
+  await assert.rejects(staff.siege({ ...s, held: [0] }, "breach"));
+  await assert.rejects(staff.siege({ ...s, day: 18 }, "blockade"));
+  await assert.rejects(staff.siege({ ...s, supply: 1 }, "blockade"));
+  await assert.rejects(staff.siege({ ...s, gold: 24 }, "parley"));
+  await assert.rejects(staff.siege(s, "forged"));
+  assert.deepEqual(s, before);
+});
+
+test("Sieges · one guard takes damage, a parley expires and relief recovers a single garrison", async () => {
+  for (const plan of ["breach", "blockade", "parley"]) {
+    const s = fortress();
+    await staff.siege(s, plan);
+    assert.ok(validMilitary(s));
+    const t = position();
+    s.session = { battle: t, reinforced: false };
+    await staff.deploy(s);
+    assert.equal(s.siege, undefined);
+    assert.equal(s.gold, plan === "breach" ? 12 : plan === "parley" ? 5 : 30);
+    assert.equal(s.day, plan === "blockade" ? 9 : 8);
+    assert.equal(s.supply, plan === "blockade" ? 2 : 3);
+    assert.equal(t.battle.units[1].strength, plan === "breach" ? 5 : 6);
+    assert.equal(t.battle.units[1].morale, plan === "blockade" ? 64 : 80);
+    const first = activation(t);
+    assert.equal(first.players.defender.command, plan === "parley" ? 2 : 4);
+    const second = activation(activation(first));
+    assert.equal(second.players.defender.command, 4);
+    const fourth = activation(activation(activation(activation(JSON.parse(JSON.stringify(second))))));
+    assert.equal(fourth.battle.units.length, 2);
+    assert.equal(fourth.battle.units[1].morale, plan === "blockade" ? 74 : 80);
+    assert.ok(validMilitary(s));
+    t.battle.investment.relief = 99;
+    assert.equal(validMilitary(s), false);
+  }
+});

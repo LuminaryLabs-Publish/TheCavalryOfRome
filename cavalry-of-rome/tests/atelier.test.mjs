@@ -224,7 +224,7 @@ test("mounted and standing rigs, articulated equipment and standards retain thei
   }
 });
 
-test("regional relief keeps the campaign roads clear, roots planted and boats afloat", async () => {
+test("inland relief preserves a continuous horizon and harbors keep every ship afloat", async () => {
   const scenery = load("scenery"),
     summits = new Map(),
     shores = new Set();
@@ -237,7 +237,7 @@ test("regional relief keeps the campaign roads clear, roots planted and boats af
     let coast = "",
       peak = 0;
     for (let i = 1; i < grid.positions.length; i += 3) {
-      coast += grid.positions[i] > 0 ? "1" : "0";
+      coast += Math.round(grid.positions[i]*10).toString(36);
       peak = Math.max(peak, grid.positions[i]);
     }
     shores.add(coast);
@@ -246,10 +246,13 @@ test("regional relief keeps the campaign roads clear, roots planted and boats af
       assert.equal(height(g, x, z), 0.34, map.title);
       assert.ok(Math.abs(groundContact(g, x, z) - 0.34) < 1e-6, map.title);
     }
-    assert.ok(
-      placements.some((p) => p.model === "field") &&
-        placements.some((p) => p.model === "ship"),
-    );
+    assert.ok(placements.some((p) => p.model === "field"),map.title+" agriculture");
+    if(map.biome==="coast") assert.ok(placements.some(p=>p.model==="ship"),map.title+" harbor");
+    else {
+      assert.ok(!placements.some(p=>p.model==="ship"),map.title+" inland");
+      for(let x=-16;x<=16;x++)
+        assert.ok(height(g,x,-12)>0 && height(g,x,12)>0,map.title+" inland horizon");
+    }
     for (const p of placements) {
       const y = groundContact(g, p.x, p.z);
       if (p.model === "ship") {

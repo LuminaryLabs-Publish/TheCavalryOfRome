@@ -1,3 +1,4 @@
+import { mapProvince } from "./frontier-map.mjs";
 import { blocksReserves } from "./council.mjs";
 import { theaterOrder } from "./orders.mjs";
 export { theaterOrder };
@@ -211,7 +212,7 @@ const geography = [
   { north: [0.69, 0.27], south: [0.41, -0.4], center: [0.15, 0.35] },
   { north: [-0.47, 0.05], south: [-0.34, 0.14], center: [0.44, -0.38] },
 ];
-export function mapFor(id) {
+export function mapFor(id,frontier) {
   const t = theaters[id],
     edges = roads.map((a) => a.slice());
   if (id % 3 !== 1) edges.push([6, 7]);
@@ -240,12 +241,13 @@ export function mapFor(id) {
         .map((e) => (e[0] === i ? e[1] : e[0])),
     };
   });
-  return { sites, edges, ...t };
+  const base={ sites, edges, ...t };
+  return frontier ? mapProvince(base,frontier) : base;
 }
 export function route(s, i) {
   if (!Number.isInteger(i) || i < 0 || i > 10) return "Unknown";
   if (s.held.includes(i)) return "Roman";
-  const m = mapFor(s.chapter);
+  const m = mapFor(s.chapter,s.frontier);
   if (!m.sites[i].links.some((n) => s.held.includes(n))) return "Isolated";
   if (i === 10 && s.held.length <= m.quota) return "Guarded";
   return "Open";
@@ -333,9 +335,10 @@ export function encounter({
   reinforced = false,
   difficulty,
   legacy = false,
+  frontier,
 }) {
-  const site = mapFor(chapter).sites[target],
-    seed = chapter * 11 + target;
+  const site = mapFor(chapter,frontier).sites[target],
+    seed = chapter * 11 + target + (frontier?.war.seed??0)%10000;
   const radius = 4,
     terrainAt = featurePainter(chapter, target, legacy),
     features = [],
@@ -440,7 +443,7 @@ export function guardedRoad(s) {
     (s.chapter === 5 && theaterOrder(s).complete)
   )
     return -1;
-  const roads = mapFor(s.chapter).sites.filter(
+  const roads = mapFor(s.chapter,s.frontier).sites.filter(
     (p) => p.foes < 7 && route(s, p.i) === "Open",
   );
   return roads.length ? roads[(s.day / 3 + s.chapter) % roads.length].i : -1;

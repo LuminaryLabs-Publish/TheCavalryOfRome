@@ -1,0 +1,23 @@
+{
+  "id": "rome.aftermath",
+  "version": "1",
+  "inputs": {
+    "request": "object"
+  },
+  "steps": [
+    {
+      "id": "step",
+      "use": "rome.record",
+      "version": "1",
+      "bind": {
+        "request": "input.request"
+      }
+    }
+  ],
+  "outputs": {
+    "history": "object"
+  },
+  "publish": {
+    "history": "step.history"
+  }
+}

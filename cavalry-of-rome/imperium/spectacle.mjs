@@ -125,12 +125,12 @@ export async function effects(engine, doc, group, settings, sound) {
       if (to && k < 12) {
         const dx = to[0] - x,
           dz = to[1] - z;
-        dummy.position.set(x + dx * t, y + 3.4 * t * (1 - t), z + dz * t);
+        dummy.position.set(x + dx * t, y + (to[2]||0)*t + 3.4 * t * (1 - t), z + dz * t);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(1);
         dummy.lookAt(
           dummy.position.x + dx,
-          dummy.position.y + 3.4 * (1 - 2 * t),
+          dummy.position.y + (to[2]||0) + 3.4 * (1 - 2 * t),
           dummy.position.z + dz,
         );
         dummy.updateMatrix();

@@ -50,9 +50,9 @@ export function marchQuality(b, grid, u, path) {
   }
   const steep = climb > (wedge(b, u) ? 610 : 480);
   const riding = u.type === "heavy" && !u.acted && path.length >= 2;
-  const reason = steep ? "Uphill" : turn || crowded ? "Tight turn" :
-    fatigued(u) ? "Tired" : prev.type === "wood" ? "Trees" : "";
   const fatigue = Math.min(8, (u.fatigue ?? 0) + path.length + Number(steep));
+  const reason = steep ? "Uphill" : turn || crowded ? "Tight turn" :
+    fatigue >= 5 ? "Tired" : prev.type === "wood" ? "Trees" : "";
   return {
     charge: riding && !reason,
     heading,
@@ -63,11 +63,40 @@ export function marchQuality(b, grid, u, path) {
   };
 }
 
+// Each firing or spotting ray is sampled once at deployment. This catches
+// raised lips between plinths, which a center-only test cannot see. Keep
+// only obscured pairs, in stable order, to survive replay and save/restore.
+const cellId = ({ q, r }) => (q + 4) * 9 + r + 4;
+const pair = (a, z) => {
+  const x = cellId(a), y = cellId(z);
+  return Math.min(x, y) * 81 + Math.max(x, y);
+};
+export function traceRidges(land, height) {
+  const obscured = {};
+  for (let i = 0; i < land.cells.length; i++) {
+    const a = land.cells[i];
+    for (const z of land.cells.slice(i + 1)) {
+      const n = distance(a, z);
+      if (n < 2 || n > 3) continue;
+      for (let j = 1; j < 6 * n; j++) {
+        const t = j / (6 * n);
+        const ground = height(land, a.x + (z.x - a.x) * t, a.z + (z.z - a.z) * t);
+        if (Math.round((ground - a.h - (z.h - a.h) * t) * 1000) >= 290) {
+          obscured[pair(a, z)] = true;
+          break;
+        }
+      }
+    }
+  }
+  return obscured;
+}
+
 // A point on a hex edge belongs to both cells. Inspect all nearest centers
 // there so that reversing a shot cannot change which ridge blocks it.
 export function sight(b, a, z, grid = surveyGrid(b)) {
   const n = distance(a, z);
   if (n <= 1) return true;
+  if (b.obscured?.[pair(a, z)]) return false;
   const source = grid.get(key(a)), target = grid.get(key(z));
   if (!source || !target) return false;
   for (let i = 1; i < n; i++) {

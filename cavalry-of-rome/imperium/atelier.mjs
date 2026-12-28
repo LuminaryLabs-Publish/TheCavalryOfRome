@@ -1,4 +1,4 @@
-import {landSurface, reliefAt} from "./landscape.mjs";
+import {landSurface, reliefAt, regionHeight} from "./landscape.mjs";
 import { library, climateRig } from "./surfaces.mjs";
 import { operation } from "./campaign.mjs";
 import { math, sampleParticles } from "../vendor/runtime.mjs";
@@ -122,6 +122,8 @@ function relief({ request: { map, battle }, chart }) {
     peaks,
     chart,
     seed: map.id,
+    anchor:map.sites[1],
+    ...(map.frontier?{frontier:map.frontier}:{}),
     battle: !!battle,
     palette: climates[biome],
     segments: chart.land ? 200 : battle ? 112 : 200,
@@ -250,6 +252,15 @@ export function height(g, x, z) {
     valley +
     ridge * clamp((1.15 - bank) * 3.4) -
     5.6 * Math.max(0, bank - 0.91);
+  const relief=regionHeight(g,x,z);
+  if(g.frontier){
+    const edge=Math.min(17-Math.abs(x),14.5-Math.abs(z));
+    h=blend(relief,Math.max(.18,relief*.57+.22+ridge*.64),edge/1.8);
+    if(edge<1.8)return h;
+  } else if(b!=="coast") {
+    const outside=clamp((bank-.79)/.39);
+    h=blend(Math.max(.17,valley*.66+relief*.23+ridge*.75),.34+relief*.56+ridge*.78,outside);
+  }
   // The animated path deviates from the straight chord by at most .129.
   // Grade a broad roadbed, then level each settlement across its entire base.
   const road = roadDistance(g, x, z);
@@ -405,7 +416,7 @@ function dress({ request: { map, battle }, ground: g }) {
       )
         continue;
       occupied.push([x, z, r]);
-      const rock = y > (battle ? 1.93 : 1.14) || rand() < region.rock;
+      const rock = y > (battle ? (g.chart.land&&g.biome!=="alpine"?2.55:1.93) : 1.14) || rand() < region.rock;
       put(
         rock ? "rock" : tree(),
         x,

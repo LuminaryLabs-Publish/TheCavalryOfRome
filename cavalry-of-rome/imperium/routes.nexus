@@ -1,0 +1,23 @@
+{
+  "id": "rome.routes",
+  "version": "1",
+  "inputs": {
+    "request": "object"
+  },
+  "steps": [
+    {
+      "id": "step",
+      "use": "rome.connect",
+      "version": "1",
+      "bind": {
+        "request": "input.request"
+      }
+    }
+  ],
+  "outputs": {
+    "route": "object"
+  },
+  "publish": {
+    "route": "step.route"
+  }
+}

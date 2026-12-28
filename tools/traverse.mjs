@@ -24,6 +24,7 @@ const choice = flag === undefined ? null : Number(flag.at(-1));
 const engine = await openGame({
   theater: read("theater"),
   field: read("field"),
+  ...Object.fromEntries(["landscape","routes","settlement","maneuver","siege","aftermath","frontier"].map(k=>[k,read(k)])),
 });
 const campaign = engine.n.campaign;
 let state = campaign.getState(),

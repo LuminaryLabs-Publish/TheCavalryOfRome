@@ -1,0 +1,90 @@
+/* Keep the new action within the title standard on short phone screens. */
+#entry:has([data-ui="border-menu"]) {
+  gap: 2px;
+}
+#entry:has([data-ui="border-menu"]) button:not(.start) {
+  height: clamp(37px, 5.6dvh, 60px);
+  font-size: clamp(18px, 4.9cqw, 25px);
+}
+@media (max-height: 580px) {
+  #entry:has([data-ui="border-menu"]) button:not(.start) {
+    font-size: 16px;
+    min-height: 34px;
+    height: 34px;
+  }
+}
+.border-roads {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.border-roads > button {
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.border-roads small {
+  font-size: 12px;
+}
+.border-atlas {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  padding: 4px;
+  background: #705130;
+  border: 1px solid #4d2712;
+}
+.border-atlas span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1.5;
+  font-weight: bold;
+  font-size: 14px;
+  color: #462811;
+}
+.border-atlas .near {
+  box-shadow: inset 0 0 0 2px #fcdd9a;
+}
+.border-atlas .here {
+  background: #7b241e;
+  color: #fff4ce;
+}
+.border-atlas .past {
+  outline: 2px solid #822b1d;
+  outline-offset: -4px;
+}
+.border-river {
+  background-image: linear-gradient(
+    95deg,
+    transparent 44%,
+    #5d8895 44% 55%,
+    transparent 55%
+  );
+}
+.border-log {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+}
+.border-log li {
+  display: flex;
+  gap: 5px;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #68412352;
+  font-size: 14px;
+}
+.border-choice {
+  margin: 12px 0;
+  padding: 10px 14px;
+  background: #8e57201a;
+  border-left: 3px solid #a56834;
+}
+.border-choice p {
+  margin: 4px 0;
+}
+.border-state {
+  color: #6f1d17;
+  font-weight: 700;
+}

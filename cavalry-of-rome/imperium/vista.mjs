@@ -1,3 +1,4 @@
+import {provinceTraffic} from "./settlement-view.mjs";
 import { meadow } from "./meadow.mjs";
 import { bearings } from "./bearings.mjs";
 import { inlay, watercourse, soundings } from "./fresco.mjs";
@@ -45,7 +46,7 @@ function reliefGeometry(g) {
         ),
       );
     if (y > 0.46) c.lerp(pal[2], clamp((y - 0.46) * 1.78, 0, 1));
-    if (y > (g.biome === "alpine" ? 0.89 : 1.85))
+    if (y > (g.biome === "alpine" ? 0.89 : g.chart.land ? 2.65 : 1.85))
       c.lerp(
         C("#ebe6d5"),
         clamp((y - (g.biome === "alpine" ? 0.89 : 1.85)) * 1.8, 0, 1),
@@ -236,10 +237,15 @@ export async function createVista(
     last = 0,
     w = 1,
     h = 1,
-    lastBattle;
+    traffic, lastBattle;
+  const offset=(x,z)=>g?.chart.land?groundContact(g,x,z)-.058:0;
+  const burstOnGround = (name,x,y,z,at,voice,to) => {
+    const y0=offset(x,z);
+    particles.burst(name,x,y+y0,z,at,voice,to && [to[0],to[1],offset(to[0],to[1])-y0]);
+  };
   const preview = bearings(actors, () => {
     dirty = true;
-  });
+  },offset);
   const labels = holder.querySelector(".markers");
   const position = (x, y, z) => {
     const v = V(x, y, z).project(view);
@@ -437,7 +443,7 @@ export async function createVista(
     );
     weather.add(wind);
   }
-  async function build(target) {
+  async function build(target,s) {
     clear(ground);
     if (modelClimate !== map.biome) {
       const { objects } = await atelier.run({ climate: map });
@@ -510,6 +516,7 @@ export async function createVista(
         }
       }
     }
+    traffic=!battle && provinceTraffic(s,map,scenery,g,{ground,surface,rig,pen,particles});
     adjustTerrain();
     weatherLayer();
   }
@@ -561,6 +568,74 @@ export async function createVista(
   function ring(x, y, z, r, color) {
     stamp(halos, x, y, z, r, color);
   }
+  // Follow the actual adjacent road before descending to the tactical grid.
+  // The order is already saved. Skipping this shot cannot spend a second day.
+  async function march(state) {
+    if(!settings.motion || settings.fast || document.hidden || battle || !g || !models) return;
+    const target=map.sites[state.target];
+    const source=state.held.slice().reverse().find(i=>target.links.includes(i));
+    const edge=map.edges.findIndex(e=>e.includes(target.i)&&e.includes(source));
+    if(edge<0)return;
+    const path=g.chart.routes[edge].slice();
+    if(map.edges[edge][0]!==source)path.reverse();
+    const ride=path.slice(3,-3);
+
+    const at=performance.now(), ms=1450, startZoom=zoom, from=pan.slice();
+    const groundAt=(x,z)=>groundContact(g,x,z)+.01;
+    const company=[-1,1,0].map((side,i)=>{
+      const route=ride.map(([x,z])=>[x+side*.095,z+Math.abs(side)*.125]);
+      const [x,z]=route.at(-1);
+      return {key:"road-"+i,model:i===2?"attackerheavy":"attackermedium",scale:i===2?.31:.22,
+        x,z,y:groundAt(x,z),walkHeight:groundAt,yaw:0,tier:1,
+        actions:[{kind:"move",path:route,at:at+i*34,ms:ms-100}]};
+    });
+    const escort=new T.Group();
+    scene.add(escort);
+    let frame, timer, cleanup;
+    const oldOpacity=labels.style.opacity;
+    const oldStart=startTime;
+    startTime=-9999;
+    try {
+      const riders=populate(escort,models,company,surface,rig,{region:map.id,book,quality:1,pen,hero:true});
+      await new Promise(resolve=>{
+        const skip=()=>{resolve();};
+        const key=e=>{if(e.key==="Escape"||e.key===" "){e.preventDefault();skip();}};
+        const finish=()=>{
+          cancelAnimationFrame(frame);
+          clearTimeout(timer);
+          document.removeEventListener("keydown",key,true);
+          document.removeEventListener("visibilitychange",skip);
+          canvas.removeEventListener("pointerdown",skip);
+        };
+        cleanup=finish;
+        document.addEventListener("keydown",key,true);
+        document.addEventListener("visibilitychange",skip);
+        canvas.addEventListener("pointerdown",skip);
+        timer=setTimeout(skip,ms+180);
+        const advance=(now)=>{
+          const t=clamp((now-at)/ms,0,1),p=t*t*(3-2*t);
+          const k=p*(ride.length-1),j=Math.min(ride.length-2,Math.floor(k)),f=k-j;
+          const x=ride[j][0]*(1-f)+ride[j+1][0]*f,z=ride[j][1]*(1-f)+ride[j+1][1]*f;
+          const follow=Math.min(1,p*4);
+          pan=[from[0]*(1-follow)+x*follow,from[1]*(1-follow)+z*follow];
+          zoom=startZoom*(1-p)+3.15*p;
+          labels.style.opacity=String(1-Math.min(1,p*3));
+          riders.update(now);
+          sun.shadow.needsUpdate=true;
+          redraw();
+          if(t<1 && settings.motion) frame=requestAnimationFrame(advance);
+          else skip();
+        };
+        frame=requestAnimationFrame(advance);
+      });
+    } finally {
+      cleanup?.();
+      startTime=oldStart;
+      labels.style.opacity=oldOpacity;
+      scene.remove(escort);
+      clear(escort);
+    }
+  }
   async function show(s, world, choices = {}) {
     const events = choices.events ?? [],
       prior = lastBattle;
@@ -579,7 +654,7 @@ export async function createVista(
         first,
         settings,
         map.weather,
-        particles.burst,
+        burstOnGround,
       );
       if (settings.motion && clips.size && !document.hidden) {
         const remaining = unitsFor(prior, clips);
@@ -600,7 +675,8 @@ export async function createVista(
         );
       }
     }
-    const tag = map.id + "-" + (battle ? s.target : "map");
+    const tag = map.id + "/" + (s.frontier?.war.seed??"story") + "-" +
+      (battle ? s.target : "map" + (s.realm ? JSON.stringify([s.day,s.realm.log,s.held]) : ""));
     if (tag !== active) {
       active = tag;
       zoom = 1;
@@ -610,7 +686,7 @@ export async function createVista(
       currentFormation = null;
       armyTag = "";
       peakParticles = 0;
-      await build(s.target);
+      await build(s.target,s);
       startTime = performance.now();
       resize();
     }
@@ -628,7 +704,7 @@ export async function createVista(
           now,
           settings,
           map.weather,
-          particles.burst,
+          burstOnGround,
         )
       : new Map();
     if (clips.size) {
@@ -854,6 +930,7 @@ export async function createVista(
       if (!low || playing || now - settle > 115) {
         settle = now;
         city?.update(now);
+        if(traffic) traffic(now,low);
         particles.update(now, low);
         if (clouds) clouds.rotation.y = Math.sin(now * 0.00012) * 0.14;
         if (wind) {
@@ -969,6 +1046,7 @@ export async function createVista(
       dirty = true;
     },
     show,
+    march,
     preview,
     resize,
     focus,

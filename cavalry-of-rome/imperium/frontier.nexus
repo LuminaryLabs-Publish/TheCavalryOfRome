@@ -1,0 +1,21 @@
+{
+  "id": "rome.frontier",
+  "version": "1",
+  "inputs": { "request": "object" },
+  "steps": [
+    {
+      "id": "survey", "use": "rome.border", "version": "1",
+      "bind": { "request": "input.request" }
+    },
+    {
+      "id": "mandate", "use": "rome.mandate", "version": "1",
+      "bind": { "request": "input.request", "sector": "survey.sector" }
+    },
+    {
+      "id": "check", "use": "rome.victorypaths", "version": "1",
+      "bind": { "draft": "mandate.draft" }
+    }
+  ],
+  "outputs": { "war": "object" },
+  "publish": { "war": "check.war" }
+}

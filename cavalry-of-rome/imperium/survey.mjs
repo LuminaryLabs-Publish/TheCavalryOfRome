@@ -17,9 +17,9 @@ export function survey({ request: { map, battle } }) {
   if (!battle)
     return {
       chart: {
-        routes: map.edges.map(([i, j]) =>
+        routes: [...map.edges.map(([i, j]) =>
           roadPoints(map.sites[i], map.sites[j]),
-        ),
+        ),...(map.approaches||[])],
         settlements: [],
         channel: [],
         cells: [],

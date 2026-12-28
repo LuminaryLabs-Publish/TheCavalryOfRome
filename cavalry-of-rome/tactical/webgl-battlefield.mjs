@@ -252,7 +252,7 @@ export function createBattlefield({canvas,labels,onHexClick,onStatus=()=>{}}){
  canvas.addEventListener('wheel',ev=>{ev.preventDefault();camDistance=clamp(camDistance*Math.exp(ev.deltaY*.0011),680,2050);},{passive:false});
  const modelPaths=[];for(const side of ['roman','enemy'])for(const type of ['light','medium','heavy'])modelPaths.push(`${side}-${type}`);
  const readyPromise=Promise.all(modelPaths.map(async key=>{
-  try{const m=await loadMiniature(gl,`./assets/models/${key}.glb`);models.set(key,m);}
+  try{const m=await loadMiniature(gl,new URL(`./assets/models/${key}.glb`,import.meta.url).href);models.set(key,m);}
   catch(error){onStatus(`Could not load ${key} miniature: ${error.message}`);}
  })).then(()=>{ready=true;onStatus(`Terrain mesh ${world.triangles.toLocaleString()} triangles • ${models.size}/6 miniature assets loaded.`);});
  raf=requestAnimationFrame(render);

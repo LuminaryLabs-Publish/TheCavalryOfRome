@@ -1,3 +1,5 @@
+import * as frontierUI from "./frontier-view.mjs";
+import {validate} from "./campaign.mjs";
 import { provinceButton, provinceReport, provinceAction } from "./settlement-view.mjs";
 import { fieldBrief, siegePanel } from "./maneuver.mjs";
 import { parchment, placeZ } from "./parchment.mjs";
@@ -216,7 +218,7 @@ function status() {
   $("heading").innerHTML =
     seal +
     "<span><small>" +
-    roman[s.chapter] +
+    (s.frontier ? "War "+s.frontier.serial : roman[s.chapter]) +
     " · " +
     map.region +
     "</small><strong>" +
@@ -254,7 +256,7 @@ function status() {
       "objective",
       emblem("journal") +
         "<span>" +
-        (b ? "Bonus · " + mission(s.chapter, s.target)[0] : objective) +
+        (b ? "Bonus · " + mission(s.chapter, s.target)[0] : frontierUI.objective(s)||objective) +
         "</span>",
       "objective",
       false,
@@ -745,6 +747,7 @@ function displayTitle(show) {
         "New campaign" + (hasSave ? "" : emblem("arrow")),
         hasSave ? "" : "start",
       ) +
+      btn("border-menu","Endless frontier") +
       btn("settings", "Settings") +
       btn("credits", "Credits");
   }
@@ -753,6 +756,7 @@ function displayTitle(show) {
   syncScene();
 }
 function report() {
+  if(frontierUI.report(s,{modal,btn}))return;
   const r = s.report;
   if (s.phase === "report")
     modal(
@@ -834,6 +838,7 @@ function report() {
         lost +
         " formations lost.</p>" +
         btn("credits", "View credits", "primary") +
+        btn("border-menu","Ride beyond the frontier") +
         btn("records", "Read the chronicle") +
         btn("confirm", "Begin another war") +
         btn("title", "Return to title", "link"),
@@ -956,7 +961,7 @@ function journal() {
 function manual() {
   modal(
     "Field manual",
-    "<h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry deals +2 after moving at least two steps into combat. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. In 3D, use the crosshair or press I for a close view of the selected province or formation. Repeat to return to the overview. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
+    "<h3>Read the land</h3><p>Open a standard for its terrain and orders. A steep ascent costs movement. Forests and crests can block a shot. Use a Screen to scout, a Line to hold and a Wedge on clear ground. Check a formation for fatigue and support. Tap the march or press Space to skip the ride.</p><h3>Govern a province</h3><p>In Camp, open Provinces to see routes and stocks. Post a patrol, repair a road or negotiate passage. Convoys advance at dawn. Open a capital’s flag before marching to choose siege terms.</p><h3>Beyond Rome</h3><p>Finish the story to carry veterans beyond Rome or begin a separate expedition from the title. Complete public works or seize key towns to negotiate. Win, settle or lose the war, then choose a border road. Retire through the frontier orders.</p><h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry gains +2 on a clear two-step run into a forward target. Steep climbs, tight turns, woods and fatigue can spoil it. Open a formation for supply and visibility. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. In 3D, use the crosshair or press I for a close view of the selected province or formation. Repeat to return to the overview. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
       btn("back", "Return to command", "primary"),
   );
 }
@@ -1145,7 +1150,7 @@ async function act(a) {
     hasSave = true;
     returnTo = "";
     if (atTitle) displayTitle(false);
-    if (!writeSave(storage, s)) $("storage").hidden = false;
+    if (!(s.frontier?frontierUI.save(storage,s,validate):writeSave(storage,s))) $("storage").hidden = false;
     if (
       a.type === "end-turn" ||
       a.type === "march" ||
@@ -1179,6 +1184,10 @@ async function act(a) {
     }[a.type];
     if (s.phase === "report") sound.play(s.report.win ? "win" : "defeat");
     else if (cue) sound.play(cue);
+    if(a.type==="march" && scene.march) {
+      try {await scene.march(prior);}
+      catch(e) {console.warn("March view interrupted",e);}
+    }
     await paint(recent);
     if (a.type === "new")
       note(
@@ -1243,6 +1252,7 @@ async function pick(id) {
 function action(id) {
   if (!id || locked) return;
   sound.unlock();
+  if(frontierUI.action(id,s,{modal,btn,act,storage,readSave,validate,note}))return;
   if(provinceAction(id,s,map,modal,act)) return;
   const [cmd, arg] = id.split("-");
   if (
@@ -1357,7 +1367,7 @@ function action(id) {
 async function boot() {
   const docs = {};
   await Promise.all(
-    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege"].map(async (name) => {
+    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege", "routes", "aftermath", "frontier"].map(async (name) => {
       const res = await fetch(new URL(name + ".nexus", import.meta.url));
       if (!res.ok) throw Error("Missing " + name + " factory");
       docs[name] = await res.json();

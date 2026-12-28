@@ -24,7 +24,7 @@ const load = (name) =>
       ),
     ),
   );
-const docs = { field: load("field"), theater: load("theater") };
+const docs = Object.fromEntries(["field","theater","landscape","routes","settlement","maneuver","siege","aftermath","frontier"].map(k=>[k,load(k)]));
 const start = async (state) => (await openGame({ ...docs, state })).n.campaign;
 const button = (name) => '[data-ui="' + name + '"]';
 const pick = (name) => '[data-pick="' + name + '"]';
@@ -147,6 +147,9 @@ async function conquest() {
       case "report":
         assert.ok(s.report.win);
         await act("ack");
+        break;
+      case "lost":
+        await act("retry");
         break;
       case "chapter":
         if (s.chapter === 0) capture("first-chapter", s);

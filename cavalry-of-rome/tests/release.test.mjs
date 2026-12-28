@@ -38,7 +38,7 @@ test("promotion protects strength without reducing attack at equal health", () =
     assert.equal(hit.events[0].damage, 4);
   }
 });
-test("the default entry and all five typed documents ship inside the static root", () => {
+test("the default entry and all twelve typed documents ship inside the static root", () => {
   const root = new URL("../", import.meta.url),
     get = (p) => readFileSync(new URL(p, root), "utf8");
   const html = get("index.html");
@@ -55,10 +55,10 @@ test("the default entry and all five typed documents ship inside the static root
   ])
     assert.ok(existsSync(new URL(file, root)), file);
   const docs = new Set();
-  for (const name of ["theater", "field", "atelier", "scenery", "effects"]) {
+  for (const name of ["theater", "field", "atelier", "scenery", "effects","landscape","routes","maneuver","siege","settlement","aftermath","frontier"]) {
     const doc = JSON.parse(get("imperium/" + name + ".nexus"));
     assert.ok(doc.steps.length > 0);
     docs.add(doc.id);
   }
-  assert.equal(docs.size, 5);
+  assert.equal(docs.size, 12);
 });

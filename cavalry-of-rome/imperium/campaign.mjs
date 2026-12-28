@@ -1,6 +1,8 @@
+import {frontierOps,frontierCommand,frontierMap,validateFrontier} from "./frontier.mjs";
+import {logisticsOps,validHistory} from "./logistics.mjs";
 import { settlementOps, updateRealm, validRealm } from "./settlement.mjs";
 import { militaryOps, military, validMilitary } from "./maneuver.mjs";
-import { landscapeOp } from "./landscape.mjs";
+import { landscapeOp, validLand } from "./landscape.mjs";
 import {
   chooseCouncil,
   deployCouncil,
@@ -158,6 +160,8 @@ export function validate(s) {
       (s.held.includes(10) && (s.phase === "victory") === (s.chapter === 11)),
     "Invalid chapter boundary",
   );
+  if(s.frontier) validateFrontier(s);
+  check(validHistory(s.history),"Invalid campaign chronicle");
   check(validRealm(s),"Invalid provincial records");
   check(validMilitary(s),"Invalid military state");
   check(!!s.session === (s.phase === "battle"), "Invalid encounter");
@@ -185,6 +189,7 @@ export function validate(s) {
       legacy: !s.session.edition,
     }).board;
     check(
+      validLand(b.land,s,b.features) &&
       JSON.stringify(b.features) === JSON.stringify(initial.featureCells) &&
         JSON.stringify(b.blockedCells) === JSON.stringify(initial.blockedCells),
       "Invalid board",
@@ -461,7 +466,7 @@ const fail = (s) =>
   s.morale <= 0 ||
   s.day >= (s.difficulty === "veteran" ? 14 : 19) ||
   (!s.roster.length && s.gold < 17);
-async function apply(s, a, map, field, terrain, commandStaff) {
+async function apply(s, a, map, field, terrain, commandStaff, roads) {
   const action = a.type;
   if (action === "new") return begin(a.difficulty);
   if (action === "retry") {
@@ -581,6 +586,7 @@ async function apply(s, a, map, field, terrain, commandStaff) {
       const { battle } = await field.run({
         orders: {
           reinforced,
+          ...(s.frontier ? {frontier:s.frontier}:{}),
           chapter: s.chapter,
           target: s.target,
           stance: s.stance,
@@ -589,7 +595,7 @@ async function apply(s, a, map, field, terrain, commandStaff) {
         },
       });
       s.session = startCampaignBattle(battle, {
-        seed: [s.chapter, s.target, s.day, s.stance].join("/"),
+        seed: [s.chapter, s.target, s.day, s.stance,...(s.frontier?[s.frontier.war.seed]:[])].join("/"),
         model: s.model,
       });
       s.session.reinforced = reinforced;
@@ -624,8 +630,11 @@ async function apply(s, a, map, field, terrain, commandStaff) {
           );
         }
       if(terrain) {
-        const {land} = await terrain.run({request:{chapter:s.chapter,target:s.target,features:t.battle.features}});
-        if(land.enabled)t.battle.land=land;
+        const {land} = await terrain.run({request:{chapter:s.chapter,target:s.target,features:t.battle.features,site:map.sites[s.target],frontier:map.frontier||null}});
+        if(land.enabled){
+          if(roads)land.routes=(await roads.run({request:{land}})).route;
+          t.battle.land=land;
+        }
       }
       deployCouncil(s, t);
       await commandStaff.deploy(s);
@@ -655,7 +664,7 @@ export const kit = (domain, createApi) =>
     stability: "candidate",
     createApi,
   });
-export async function openGame({ theater, field, landscape, settlement, maneuver, siege, state, operations = [] }) {
+export async function openGame({ theater, field, landscape, settlement, maneuver, siege, frontier, routes, aftermath, state, operations = [] }) {
   const engine = createEngine({
     sequence: {
       operations: [
@@ -672,6 +681,8 @@ export async function openGame({ theater, field, landscape, settlement, maneuver
           ({ orders }) => ({ battle: encounter(orders) }),
         ),
         landscapeOp,
+        ...frontierOps,
+        ...logisticsOps,
         ...militaryOps,
         ...settlementOps,
         ...operations,
@@ -680,11 +691,13 @@ export async function openGame({ theater, field, landscape, settlement, maneuver
   });
   const maps = engine.n.sequence.prepare(theater),
     commandStaff = military(engine,{maneuver,siege}),
+    roads = routes && engine.n.sequence.prepare(routes),
+    ledger = aftermath && engine.n.sequence.prepare(aftermath),
     towns = settlement && engine.n.sequence.prepare(settlement),
     terrain = landscape && engine.n.sequence.prepare(landscape),
     fields = engine.n.sequence.prepare(field);
   let current = restore(clone(state ?? begin())),
-    world = (await maps.run({ chapter: current.chapter })).map,
+    world = current.frontier?frontierMap(current):(await maps.run({ chapter: current.chapter })).map,
     busy = false;
   engine.installKit(
     kit("campaign", () => ({
@@ -694,12 +707,26 @@ export async function openGame({ theater, field, landscape, settlement, maneuver
         check(!busy, "Wait for the current order");
         busy = true;
         try {
-          const next = a.type === "province" ? clone(current) :
-            await apply(clone(current), clone(a), world, fields, terrain, commandStaff);
-          await updateRealm(current,next,a,world,towns);
+          const advance = async (s,order,map) => {
+            const n=order.type==="province"?s:await apply(s,order,map,fields,terrain,commandStaff,roads);
+            await updateRealm(current,n,order,map,towns);
+            if(ledger && current.phase==="battle" && n.phase==="report"){
+              const world=n.frontier?.serial??0;
+              const key=[world,n.chapter,n.target,n.report.day,n.record.length].join("/");
+              n.history=(await ledger.run({request:{history:current.history??null,report:n.report,
+                army:current.roster,survivors:n.roster,key,world}})).history;
+            }
+            if(order.type==="retry" && current.history){
+              const entries=current.history.entries.filter(e=>e.chapter!==current.chapter);
+              n.history={version:1,entries,total:current.history.total-current.history.entries.length+entries.length};
+            }
+            return n;
+          };
+          const next = await frontierCommand({state:clone(current),action:clone(a),world,apply:advance,
+            fields,begin,restore,sequence:engine.n.sequence,document:frontier});
           validate(next);
           const nextWorld =
-            next.chapter === current.chapter
+            next.frontier?frontierMap(next):!current.frontier && next.chapter === current.chapter
               ? world
               : (await maps.run({ chapter: next.chapter })).map;
           engine.tick(1 / 60);
