@@ -107,6 +107,33 @@ function clear(group) {
   group.clear();
   for (let o of objects) o.dispose();
 }
+// Keep the last shadow map bound between refreshes. Switching it off changes
+// the lighting shader on every receiver when the adaptive tier changes.
+export function shadowControl(shadowMap, shadow) {
+  let updated = -Infinity;
+  let moving = false;
+  shadow.autoUpdate = false;
+  return {
+    configure(enabled) {
+      shadowMap.enabled = enabled;
+      shadow.needsUpdate = enabled;
+    },
+    frame(now, limited, playing) {
+      if (!shadowMap.enabled) return;
+      // Include the first settled frame so a stopped rider keeps no trail.
+      if (
+        playing ||
+        moving ||
+        shadow.needsUpdate ||
+        now - updated >= (limited ? 340 : 170)
+      ) {
+        shadow.needsUpdate = true;
+        updated = now;
+      }
+      moving = playing;
+    },
+  };
+}
 export async function createVista(
   engine,
   docs,
@@ -141,7 +168,6 @@ export async function createVista(
     settle = 0,
     poseEnd = 0,
     pendingPose = 0,
-    shadowAt = 0,
     skin = 1;
   let canvas = document.createElement("canvas");
   const scene = new T.Scene(),
@@ -153,7 +179,6 @@ export async function createVista(
   });
   const [, book] = await Promise.all([renderer.init(), loadSculptures()]);
   holder.prepend(canvas);
-  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.03;
@@ -171,8 +196,7 @@ export async function createVista(
 
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.autoUpdate = false;
-  sun.shadow.needsUpdate = true;
+  const shadows = shadowControl(renderer.shadowMap, sun.shadow);
   Object.assign(sun.shadow.camera, {
     left: -15,
     right: 15,
@@ -325,7 +349,6 @@ export async function createVista(
       ) * skin,
     );
     renderer.setSize(holder.clientWidth, holder.clientHeight, false);
-    renderer.shadowMap.enabled = settings.detail && !low;
     if (!settings.motion) {
       particles.reset(scenery);
       city?.update(0);
@@ -335,7 +358,7 @@ export async function createVista(
       pendingPose = 0;
     }
     detailCheck();
-    sun.shadow.needsUpdate = true;
+    shadows.configure(settings.detail);
     redraw();
   }
   const observer = new ResizeObserver(resize);
@@ -852,10 +875,7 @@ export async function createVista(
           );
         }
       }
-      if (playing || (!low && now - shadowAt > 170)) {
-        shadowAt = now;
-        sun.shadow.needsUpdate = true;
-      }
+      shadows.frame(now, low, playing);
     }
     peakParticles = Math.max(peakParticles, particles.count());
     const submitted = performance.now();

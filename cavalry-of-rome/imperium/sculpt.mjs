@@ -246,10 +246,10 @@ export function sculptedGroup(
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
     if (tier === "far") {
-      // Keep distant ink fine enough that needles don't turn into black flecks.
+      // Thin the ink only. Far crowns must still shade the ground when
+      // switching between overview, inspection and reduced geometry.
       const ink = geo.attributes.inkWidth.array;
       for (let i = 0; i < ink.length; i++) ink[i] *= 0.42;
-      mesh.castShadow = false;
     }
     const hull = inkHull(mesh, pen);
     group.add(hull);

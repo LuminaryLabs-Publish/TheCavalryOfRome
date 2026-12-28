@@ -9,6 +9,7 @@ import { mapFor } from "../imperium/war.mjs";
 import { populate } from "../imperium/battalions.mjs";
 import { readTier } from "../imperium/sculpt.mjs";
 import { rollingMist } from "../imperium/mist.mjs";
+import { shadowControl } from "../imperium/vista.mjs";
 const engine = createEngine({ sequence: { operations: artOps } });
 const prepare = (name) =>
   engine.n.sequence.prepare(
@@ -128,6 +129,67 @@ test("the animated paint and its hull share placement and never accumulate drift
   }
   army.update(70);
   assert.deepEqual(mesh.geometry.attributes.position.array, start);
+});
+test("shadow refresh adapts without switching off, including the final combat pose", () => {
+  const rendererMap = {};
+  const sun = { autoUpdate: true };
+  const shadows = shadowControl(rendererMap, sun);
+  shadows.configure(true);
+  assert.equal(sun.autoUpdate, false);
+  function draw(now, limited, moving, refresh) {
+    shadows.frame(now, limited, moving);
+    assert.equal(rendererMap.enabled, true);
+    assert.equal(sun.needsUpdate, refresh);
+    sun.needsUpdate = false;
+  }
+  draw(0, false, false, true);
+  draw(100, false, false, false);
+  draw(170, false, false, true);
+  draw(340, true, false, false);
+  draw(510, true, false, true);
+  draw(535, true, true, true);
+  draw(560, true, true, true);
+  draw(585, true, false, true);
+  draw(610, true, false, false);
+  draw(755, false, false, true);
+  shadows.configure(false);
+  shadows.frame(1200, false, true);
+  assert.equal(rendererMap.enabled, false);
+  assert.equal(sun.needsUpdate, false);
+  shadows.configure(true);
+  assert.equal(sun.needsUpdate, true);
+  draw(1201, true, false, true);
+});
+
+test("all nine tree variants cast through adaptive and zoom changes, ink never casts", async () => {
+  const { objects } = await atelier.run({ climate: mapFor(0) });
+  const items = [...book.far.keys()].map((id, i) => {
+    const [model, variant] = id.split("-");
+    return { model, variant: Number(variant), x: i, y: 0, z: 0, scale: 1 };
+  });
+  assert.equal(items.length, 9);
+  for (const [quality, tier] of [
+    [1, "play"],
+    [0, "far"],
+    [2, "hero"],
+  ]) {
+    const group = new T.Group();
+    populate(
+      group,
+      objects,
+      items,
+      () => new T.MeshBasicMaterial(),
+      { materials: {} },
+      { quality, book, pen: T.uniform(1), region: 0 },
+    );
+    const casters = group.children.filter((mesh) => mesh.castShadow);
+    assert.equal(group.children.length, 18);
+    assert.equal(casters.length, items.length);
+    for (const id of book.far.keys()) {
+      const model = group.getObjectByName(tier + "/" + id);
+      assert.ok(model.castShadow && model.receiveShadow, id);
+    }
+  }
 });
 test("corrupt Blender headers and truncated tables fail closed", () => {
   assert.throws(() => readTier(new ArrayBuffer(12)), /version/);
