@@ -1,7 +1,7 @@
 """Check first orders, non-mutating scouting, campaign isolation and an old victory.
 Use BASE_URL for the served deployment. With no arguments this exercises local WebGL2.
 """
-import functools,os,sys,threading,json
+import functools,os,sys,threading,json,subprocess
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
@@ -40,8 +40,46 @@ with sync_playwright() as p:
         assert page.evaluate('GameHost.stats().provider')==('Simplified board' if fallback else 'WebGL2')
     page.goto(url)
     ready()
-    click('begin');click('start-normal')
-    page.wait_for_selector('.place')
+    frontier = 'frontier' in sys.argv
+    seam = 'seam' in sys.argv
+    if frontier or seam:
+        # Restore an actual treaty and a route position on the last approach.
+        # All input after resume runs through the public controls.
+        data = subprocess.check_output(["node","--input-type=module","-e", """
+            import {readdirSync,readFileSync} from 'node:fs';
+            import {openGame} from './campaign.mjs';
+            import {crossings} from './riding.mjs';
+            const docs=Object.fromEntries(readdirSync('.').filter(n=>n.endsWith('.nexus'))
+                .map(n=>[n.split('.')[0],JSON.parse(readFileSync(n))]));
+            const g=(await openGame(docs)).n.campaign;
+            const frontier=process.argv[1]==='frontier';
+            if(frontier){
+                await g.command({type:'frontier-new',seed:276});
+                await g.command({type:'frontier-works'});
+                await g.command({type:'frontier-pact'});
+            }
+            const w=await g.ridingGround();
+            const gate=crossings(w,g.getMap()).find(g=>g.side==='east');
+            const p=frontier?{x:gate.x-.4,z:gate.z,yaw:Math.PI/2}:{x:0,z:63.6,yaw:Math.PI};
+            console.log(JSON.stringify({state:g.getState(),ride:{...p,key:w.key,
+                revision:w.profile.revision,pitch:.54,distance:6.9,travel:0}}));
+        """, "frontier" if frontier else "story"],cwd=root/"imperium")
+        saved=json.loads(data)
+        if frontier:
+            page.evaluate("""({state,ride})=>{
+               localStorage.setItem('rome.frontier.1',JSON.stringify(state));
+               localStorage.setItem('rome.ride.frontier.1',JSON.stringify(ride));
+            }""",saved)
+            click("border-menu")
+            click("border-resume")
+            page.wait_for_selector('dialog [data-ui="explore"]')
+        else:
+            click("begin");click("start-normal")
+            page.wait_for_selector('.place')
+            page.evaluate("r=>localStorage.setItem('rome.ride.1',JSON.stringify(r))",saved["ride"])
+    else:
+        click('begin');click('start-normal')
+        page.wait_for_selector('.place')
     original=state()
     def snap(label):
         data=page.evaluate('GameHost.stats().ride')
@@ -61,22 +99,53 @@ with sync_playwright() as p:
         page.wait_for_timeout(1200)
         page.keyboard.up(key)
         page.wait_for_timeout(300)
-    mount()
-    start=snap("pass")
-    press("w")
-    after=snap("stride")
-    assert after["travel"]>0 and after["y"]!=start["y"]
-    page.keyboard.press("Escape")
-    page.wait_for_function("!GameHost.stats().ride")
-    assert state()==original
-    mount()
-    same=snap("resume")
-    assert abs(same["x"]-after["x"])<.01
-    page.locator("[data-enter]").click()
-    page.wait_for_selector(".squad")
-    assert state()["day"]==2
-    assert state()["session"]["battle"]["battle"]["land"]["key"]=="0/1"
-    print("Tibur ride passed",errors,flush=True)
+    if frontier or seam:
+        mount()
+        start=snap("west" if frontier else "north")
+        assert start["district"]=="0/0"
+        target="1/0" if frontier else "0/1"
+        page.keyboard.down("w")
+        page.wait_for_function("d=>GameHost.stats().ride.district===d",arg=target)
+        page.keyboard.up("w")
+        page.wait_for_function("GameHost.stats().ride.tiles===25 && GameHost.stats().ride.pending===0")
+        after=snap("beyond")
+        assert state()==original
+        if frontier:
+            page.locator("[data-enter]").click()
+            page.wait_for_function("GameHost.stats().ride?.ready && GameHost.stats().ride.region==='front/276/1/0'")
+            moved=snap("east")
+            for k in ["x","z","y","pitch","yaw","distance","travel"]:
+                assert abs(moved[k]-after[k]+(306 if k=="x" else 0))<.0001, k
+            assert state()["frontier"]["serial"]==2
+            assert page.evaluate("localStorage.getItem('rome.1')===null")
+        else:
+            assert after["created"]>=30
+            assert after["region"]=="story/0"
+        print("Mounted crossing passed",target,flush=True)
+    else:
+        mount()
+        start=snap("pass")
+        press("w")
+        after=snap("stride")
+        assert after["travel"]>0 and after["y"]!=start["y"]
+        page.keyboard.press("Escape")
+        page.wait_for_function("!GameHost.stats().ride")
+        assert state()==original
+        mount()
+        same=snap("resume")
+        assert abs(same["x"]-after["x"])<.01
+        page.locator("[data-enter]").click()
+        page.wait_for_selector(".squad")
+        assert state()["day"]==2
+        assert state()["session"]["battle"]["battle"]["land"]["key"]=="0/1"
+        print("Tibur ride passed",errors,flush=True)
+        click("retreat")
+        click("resign")
+        click("ack")
+        page.wait_for_function("GameHost.stats().ride?.ready")
+        back=snap("return")
+        assert abs(back["x"]-after["x"])<.01
+        print("Report to saddle passed",flush=True)
     assert not errors
     browser.close()
 service.shutdown()

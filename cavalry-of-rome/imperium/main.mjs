@@ -1,4 +1,5 @@
 import {standardOf,standardName,lossesFor} from "./logistics.mjs";
+import {rideSlot} from "./riding.mjs";
 import {fieldSurvey} from "./recon.mjs";
 import * as frontierUI from "./frontier-view.mjs";
 import {validate} from "./campaign.mjs";
@@ -405,31 +406,49 @@ function quarters() {
 }
 let roaming=false,returning=false;
 function canRide(){
-  return scene.ride && !b && s.phase==="map" && s.chapter===0 && s.target===1 && !s.frontier && route(s,1)==="Open";
+  return !!scene.ride && !b && !s.frontier?.retired && (s.phase==="map"||!!s.frontier?.outcome);
 }
-async function startRide(){
+async function startRide(relocate=false,carry=null){
   if(locked||roaming||!canRide())return;
   if(sheet.open)sheet.close();
   roaming=true;
   document.body.classList.add("riding");
   try{
-    await scene.ride({state:s,storage,exit:finishRide});
+    await scene.ride({state:s,storage,exit:finishRide,relocate,carry});
   }catch(e){
     console.error(e); finishRide();note("Could not open riding ground");
   }
 }
-async function finishRide(intent,site){
+async function finishRide(intent,site,carry){
   if(!roaming)return;
   roaming=false;
   document.body.classList.remove("riding");
   scene.dismount();
+  if(intent==="cross" && s.frontier?.outcome){
+    const from=s.frontier;
+    await act({type:"frontier-cross",direction:site});
+    if(s.frontier.serial===from.serial+1){
+      carry.x-=306*(s.frontier.x-from.x);
+      carry.z-=261*(s.frontier.z-from.z);
+      await act({type:"frontier-ready"});
+      await startRide(true,carry);
+    }
+    return;
+  }
+  if(s.frontier?.outcome){report();return;}
   if(site!==undefined && s.target!==site)await act({type:"inspect",i:site});
   if(intent==="march" && route(s,site)==="Open" && s.target===site && s.supply&&s.roster.length){
     returning=true;
     await act({type:"march"});
     returning=false;
+    if(s.phase==="battle"){
+      try{storage?.setItem(rideSlot(s)+".contact",contactId(s))}catch{}
+    }
   }
   else if(intent==="intel")intel();
+}
+function contactId(st){
+ return JSON.stringify([st.chapter,st.target,st.day,st.frontier?.seed,st.frontier?.serial]);
 }
 let scoutReport="";
 function intel() {
@@ -463,7 +482,7 @@ function intel() {
         "Opposition · " + map.leader,
         "<p>" + esc(order.doctrine) + " " + esc(order.counter) + "</p>",
       ) +
-      (canRide()?btn("explore","Ride out · Explore terrain","primary"):"")+
+      (canRide()?btn("deploy","Ride from "+p.name,"primary"):"")+
       provinceButton(s,map) + siegePanel(s,btn) +
       btn("back", "Return to command", "primary"),
   );
@@ -793,7 +812,7 @@ function displayTitle(show) {
   syncScene();
 }
 function report() {
-  if(frontierUI.report(s,{modal,btn}))return;
+  if(frontierUI.report(s,{modal,btn,canRide:canRide()}))return;
   const r = s.report;
   const losses=lossesFor(s.history?.entries.at(-1));
   if (s.phase === "report")
@@ -1004,7 +1023,7 @@ function journal() {
 function manual() {
   modal(
     "Field manual",
-    "<h3>Read the land</h3><p>Open a standard for its terrain and orders. A steep ascent costs movement. Forests and crests can block a shot. Use a Screen to scout, a Line to hold and a Wedge on clear ground. Check a formation for fatigue and support. Tap the march or press Space to skip the ride.</p><h3>Govern a province</h3><p>In Camp, open Provinces to see routes and stocks. Post a patrol, repair a road or negotiate passage. Convoys advance at dawn. Open a capital’s flag before marching to choose siege terms.</p><h3>Beyond Rome</h3><p>Finish the story to carry veterans beyond Rome or begin a separate expedition from the title. Complete public works or seize key towns to negotiate. Win, settle or lose the war, then choose a border road. Retire through the frontier orders.</p><h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry gains +2 on a clear two-step run into a forward target. Steep climbs, tight turns, woods and fatigue can spoil it. Open a formation for supply and visibility. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. In 3D, use the crosshair or press I for a close view of the selected province or formation. Repeat to return to the overview. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
+    "<h3>Ride the world</h3><p>Press R or choose Ride to resume scouting. To start at a different province open its flag and select Ride from there. Use WASD, arrows or the touch stick. Drag to orbit and scroll to zoom. N selects a waypoint, F turns toward it, Shift gallops and Escape returns. A scouting ride is free. Choose Engage near an open site to spend a march. Other theaters can be scouted before their chapter. After a frontier settlement, ride to a marked border road and confirm the crossing to open a new war.</p><h3>Read the land</h3><p>Open a standard for its terrain and orders. A steep ascent costs movement. Forests and crests can block a shot. Use a Screen to scout, a Line to hold and a Wedge on clear ground. Check a formation for fatigue and support. Tap the march or press Space to skip the ride.</p><h3>Govern a province</h3><p>In Camp, open Provinces to see routes and stocks. Post a patrol, repair a road or negotiate passage. Convoys advance at dawn. Open a capital’s flag before marching to choose siege terms.</p><h3>Beyond Rome</h3><p>Finish the story to carry veterans beyond Rome or begin a separate expedition from the title. Complete public works or seize key towns to negotiate. Win, settle or lose the war, then choose a border road. Retire through the frontier orders.</p><h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry gains +2 on a clear two-step run into a forward target. Steep climbs, tight turns, woods and fatigue can spoil it. Open a formation for supply and visibility. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. In 3D, use the crosshair or press I for a close view of the selected province or formation. Repeat to return to the overview. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
       btn("back", "Return to command", "primary"),
   );
 }
@@ -1186,6 +1205,9 @@ async function act(a) {
   try {
     const prior = s;
     s = await game.command(a);
+    if(a.type==="new"||a.type==="frontier-new"||a.type==="retry"){
+      try{storage?.removeItem(rideSlot(s));storage?.removeItem(rideSlot(s)+".contact")}catch{}
+    }
     if (s.phase !== prior.phase) {
       clearTimeout(timer);
       $("notice").textContent = "";
@@ -1247,6 +1269,13 @@ async function act(a) {
     if(a.type==="province") note("Provincial order issued · "+map.sites[a.i].name);
     if (a.type === "rest" && s.phase === "map")
       note("Camp rested · strength and supplies restored");
+    if(a.type==="ack"&&prior.phase==="report"){
+      try{
+        const key=rideSlot(prior)+".contact",resume=storage?.getItem(key)===contactId(prior);
+        storage?.removeItem(key);
+        if(resume&&canRide()&&!s.frontier?.outcome)setTimeout(()=>{if(!atTitle&&!sheet.open)startRide()},0);
+      }catch{}
+    }
     if (hits.length && b) note(hits.map(eventSummary).join(" · "));
     else if (a.type === "end-turn" && b)
       note("Round " + b.turn + " · your command");
@@ -1328,7 +1357,8 @@ function action(id) {
   )
     sound.play("click");
   const handlers = {
-    explore:startRide,
+    explore:()=>startRide(),
+    deploy:()=>startRide(true),
     supply: quarters,
     plans,
     council: () => act({ type: "council", i: arg === "reset" ? null : +arg }),

@@ -1,3 +1,4 @@
+import {sectorAt} from "./frontier-map.mjs";
 import { rideOps } from "./riding.mjs";
 import {frontierOps,frontierCommand,frontierMap,validateFrontier} from "./frontier.mjs";
 import {logisticsOps,validHistory,standardOf,validStandard} from "./logistics.mjs";
@@ -720,11 +721,34 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
           features:battle.board.featureCells,site:map.sites[s.target],frontier:map.frontier||null}});
         return {...land,routes:(await roads.run({request:{land}})).route};
       },
-      async ridingGround(){
-        check(riding && current.chapter===0 && current.target===1 && !current.frontier,"Select Tibur first");
-        const land=await engine.n.campaign.scout();
-        check(land,"Scout the next road");
-        return (await riding.run({request:{map:world,lands:[land]}})).world;
+      async ridingGround(region=null){
+        const s=current;
+        check(riding && terrain && roads && rangeTiles && (s.phase==="map"||s.frontier?.outcome)&&!s.frontier?.retired,"No roads available");
+        let map=world,f=s.frontier;
+        if(region!==null){
+          if(f){
+            check(Number.isSafeInteger(region.x)&&Number.isSafeInteger(region.z),"Unknown sector");
+            const sector=sectorAt(f.seed,f.x+region.x,f.z+region.z);
+            // The dormant sector uses the same place-name and height seeds as an active war.
+            // Its troops and economic state stay outside the campaign transaction.
+            f={...f,war:{...f.war,sector}};
+            map=mapFor(sector.chapter,f);
+          }else{
+            check(integer(region.chapter,0,11),"Unknown theater");
+            map=mapFor(region.chapter);
+          }
+        }
+        const lands=[];
+        for(let target=1;target<=10;target++){
+          const {battle}=await fields.run({orders:{chapter:map.id,target,roster:s.roster,
+            stance:s.stance,difficulty:s.difficulty,...(f?{frontier:f}:{})}});
+          const {land}=await terrain.run({request:{chapter:map.id,target,
+            features:battle.board.featureCells,site:map.sites[target],frontier:map.frontier||null}});
+          land.routes=(await roads.run({request:{land}})).route;
+          lands.push(land);
+        }
+        const home=s.frontier?{x:s.frontier.x,z:s.frontier.z,seed:s.frontier.seed}:null;
+        return (await riding.run({request:{map,lands,home}})).world;
       },
       async rangeTile(patch){
         return rangeTiles.run({patch});

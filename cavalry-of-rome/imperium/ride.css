@@ -26,3 +26,6 @@
  .ride-stick{left:14px}
  #road-view [data-bearing]{min-width:138px}
 }
+.ride-place{position:absolute;top:125px;left:50%;transform:translateX(-50%);text-shadow:0 2px 4px #23140d,0 0 5px #171107;font:700 1.07rem Georgia,serif;white-space:nowrap}
+@media(max-width:700px){.ride-place{top:82px}.ride-bar{gap:4px}}
+@media(max-height:500px){.ride-legend{display:none}.ride-place{top:76px}.ride-actions{flex-direction:row;bottom:10px}.ride-lens{top:25%}#road-view .ride-stick{width:90px;height:90px;bottom:12px}}

@@ -41,3 +41,45 @@ test("Terrain tiles share heights, normals and track edges and retain the same c
   assert.deepEqual(A,await tile(x,z));
  }
 });
+test("Each of the 120 authored battlefields retains every surveyed center in riding space",async()=>{
+ const g=await begin(),initial=g.getState();
+ let count=0;
+ for(let chapter=0;chapter<12;chapter++){
+   const w=await g.ridingGround({chapter});
+   assert.equal(w.sites.length,11);
+   for(const s of w.sites.slice(1))for(const c of s.land.cells){
+    const [x,z]=project(s,c.x,c.z);
+    assert.ok(Math.abs(sampleHeight(w,x,z)-(s.base+c.h-.26))<1e-6,s.name+" "+c.q+" "+c.r);
+    count++;
+   }
+ }
+ assert.equal(count,7320);
+ assert.deepEqual(g.getState(),initial);
+});
+test("Scouting across sector boundaries is continuous, bounded and cannot authorise a war",async()=>{
+ const {streamDistricts,district,crossings}=await import("../imperium/riding.mjs");
+ const game=await begin();
+ await game.command({type:"frontier-new",seed:276});
+ const current=game.getState(),w=await game.ridingGround();
+ const stream=streamDistricts(game,w);
+ const eastern=await game.ridingGround({x:1,z:0});
+ const gate=crossings(w,game.getMap()).find(g=>g.side==="east");
+ assert.equal(gate.x,153);
+ assert.equal(district(w,153.1,gate.z).x,1);
+ const a=await stream.prepare(9,Math.floor(gate.z/16));
+ assert.equal(a.frames.length,2);
+ const ga=(await game.rangeTile(a)).mesh;
+ assert.ok(Math.abs(ground(ga,gate.x,gate.z)-sampleHeight(a,gate.x,gate.z))<.01);
+ for(let i=-6;i<=7;i++)await stream.prepare(Math.floor(i*306/16),0);
+ assert.ok(stream.regions.size<=9);
+ assert.deepEqual(game.getState(),current);
+ await assert.rejects(game.command({type:"frontier-cross",direction:"east"}));
+ await game.command({type:"frontier-works"});
+ await game.command({type:"frontier-pact"});
+ await game.command({type:"frontier-cross",direction:"east"});
+ const next=await game.ridingGround();
+ for(let x=-150;x<=150;x+=5) {
+   assert.ok(Math.abs(sampleHeight(eastern,x+306,3)-sampleHeight(next,x,3))<1e-7);
+ }
+ assert.equal(next.sites[1].name,eastern.sites[1].name);
+});

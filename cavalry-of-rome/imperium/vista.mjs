@@ -872,7 +872,11 @@ export async function createVista(
   function animate(now) {
     raf = requestAnimationFrame(animate);
     if(rider){
-      if(!document.hidden)rider.frame(now);
+      if(!document.hidden&&rider.frame(now)){
+        const {memory,render}=renderer.info;
+        metrics={geometries:memory.geometries,textures:memory.textures,
+          calls:render.drawCalls,triangles:render.triangles,resolution:[canvas.width,canvas.height]};
+      }
       return;
     }
     if (!active || !rig || document.hidden || !w || !h) return;

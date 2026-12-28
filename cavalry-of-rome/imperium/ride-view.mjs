@@ -1,25 +1,52 @@
 import * as T from "../vendor/graphics.mjs";
 import {populate} from "./battalions.mjs";
+import {meadow} from "./meadow.mjs";
 import {climates} from "./atelier.mjs";
-import {patchAt,startAt,ground} from "./riding.mjs";
+import {streamDistricts,crossings,waterAt,rideSlot,startAt,ground} from "./riding.mjs";
 import {route} from "./war.mjs";
 
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const radians=(a)=>Math.atan2(Math.sin(a),Math.cos(a));
 const spacing=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-function tileGeometry(data,biome){
+function tileGeometry(data,patch){
+ const {frames,home}=patch;
+ const palette=Object.fromEntries(Object.entries(climates).map(([id,colors])=>[id,colors.map(c=>new T.Color(c))]));
+ const sea=new T.Color("#36828a");
+ const halfX=home?153:88,halfZ=home?130.5:64;
  const {x,z,h,n,normal,trail,delta}=data,w=n+1;
- const [leaf,straw,cliff]=climates[biome].map(c=>new T.Color(c));
- const earth=new T.Color(biome==="desert"?"#b37c50":"#dbba80"),stone=new T.Color("#f1eddd");
+ const [leaf,straw,cliff]=[new T.Color(),new T.Color(),new T.Color()];
+ const earth=new T.Color("#dbba80"),sand=new T.Color("#b37c50"),track=new T.Color(),stone=new T.Color("#f1eddd");
  const geo=new T.BufferGeometry(),pos=[],indices=[],rgb=[],uv=[];
+ const current=[leaf,straw,cliff],tint=new T.Color();
+ function blend(colors,w) {
+   for(let m=0;m<3;m++){
+     current[m].r+=colors[m].r*w;
+     current[m].g+=colors[m].g*w;
+     current[m].b+=colors[m].b*w;
+   }
+ }
  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
    const k=i+j*w,a=x+i*delta,b=z+j*delta,y=h[k],slope=normal[3*k+1];
    pos.push(i*delta,y,j*delta);uv.push(i/n,j/n);
    const grain=.14*Math.sin(a*1.25+b*.54)+.05*Math.cos(b*3.85+a*3.7);
-   const tint=leaf.clone().lerp(straw,clamp(.47+.25*Math.cos(a*.49-b*.34)+grain,.03,.98))
+
+   current.forEach(c=>c.setRGB(0,0,0));
+   let total=0,dry=0;
+   for(const f of frames){
+    const ratio=clamp((halfX+7-Math.abs(f.x-a))/14,0,1)*clamp((halfZ+7-Math.abs(f.z-b))/14,0,1);
+    if(ratio>0){
+     blend(palette[f.biome],ratio);
+     if(f.biome==="desert")dry+=ratio;
+     total+=ratio;
+    }
+   }
+   if(total<1)blend(palette.olive,1-total);
+   tint.copy(leaf).lerp(straw,clamp(.47+.25*Math.cos(a*.49-b*.34)+grain,.03,.98))
     .lerp(cliff,clamp((.96-slope)*3.1,0,.86));
-   if(biome==="alpine")tint.lerp(stone,clamp((y+1.15)*.24+grain,.03,.78));
-   tint.lerp(earth,trail[k]*.94).multiplyScalar(1+grain*.2);
+   const mountain=frames.find(f=>f.biome==="alpine"&&Math.abs(f.x-a)<halfX&&Math.abs(f.z-b)<halfZ);
+   if(mountain)tint.lerp(stone,clamp((y+1.15)*.24+grain,.03,.78)*clamp(Math.min(halfX-Math.abs(mountain.x-a),halfZ-Math.abs(mountain.z-b))/8,0,1));
+   tint.lerp(track.copy(earth).lerp(sand,dry),trail[k]*.94).multiplyScalar(1+grain*.2);
+   if(data.water[k])tint.copy(sea).multiplyScalar(1+grain*.8);
    rgb.push(tint.r,tint.g,tint.b);
    if(i<n&&j<n)indices.push(k,k+w,k+1,k+1,k+w,k+w+1);
  }
@@ -29,19 +56,27 @@ function tileGeometry(data,biome){
  return geo;
 }
 function pageKey(tx,tz){return tx+","+tz}
-export async function createRide({game,map,rig,surface,models,book,renderer,canvas,holder,clear,settings,sound,state,storage,exit}){
+export async function createRide({game,map,rig,surface,models,book,renderer,canvas,holder,clear,settings,sound,state,storage,exit,relocate,carry}){
  const world=await game.ridingGround(),cfg=world.profile;
  const origin=world.sites.find(s=>s.i===state.target)||world.sites[0];
- const slot="rome.ride.1",p=startAt(origin);
+ const slot=rideSlot(state),p=startAt(origin);
+ const stream=streamDistricts(game,world),gates=crossings(world,map);
+ const settled=!!state.frontier?.outcome;
+ const routes=world.sites.map(s=>route(state,s.i));
  let course=origin,heading=Math.PI-p.yaw;
  try{
-  const data=JSON.parse(storage?.getItem(slot));
+  const data=relocate?null:JSON.parse(storage?.getItem(slot));
   if(data?.key===world.key&&data.revision===cfg.revision&&
    ["x","z","yaw","distance","pitch","travel"].every(k=>Number.isFinite(data[k])&&Math.abs(data[k])<1e8)){
     for(const k of Object.keys(p))p[k]=data[k];
     p.distance=clamp(p.distance,3.6,14);p.pitch=clamp(p.pitch,.26,1.24);heading=Math.PI-p.yaw;
   }
  }catch{}
+ if(carry){
+   for(const k of Object.keys(p))p[k]=carry[k];
+   heading=Math.PI-p.yaw;
+ }
+ if(settled)course=gates[0];
  let open=true,active="",previous=0,traffic=null,lastDraw=0,lastSound=0,stamp=0,stale=true,loading=false,rebuilt=0;
  const scene=new T.Scene(),view=new T.PerspectiveCamera(49,1,.046,65);
  scene.fog=new T.Fog(rig.fogTint,10,30);scene.background=new T.Color(rig.fogTint);
@@ -66,6 +101,7 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
  const part=(group,values,hero=false)=>populate(group,models,values,surface,rig,{region:map.id,book,pen,hero,quality:hero?2:1});
  const ix=v=>Math.floor(v/cfg.size),at=(x,z)=>pages.get(pageKey(ix(x),ix(z)));
  const height=(x,z)=>{const tile=at(x,z);return tile?ground(tile.mesh,x,z):null};
+ let flowers;
  let pending=[],desired=new Set();
  function arrange(){
   const cx=ix(p.x),cz=ix(p.z),key=pageKey(cx,cz);
@@ -85,10 +121,10 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
   loading=true;
   try{
    const {tx,tz,k}=pending.shift();
-   const patch=patchAt(world,tx,tz);
+   const patch=await stream.prepare(tx,tz);
    const {mesh,places}=await game.rangeTile(patch);
    if(!open||!desired.has(k))return;
-   const node=new T.Mesh(tileGeometry(mesh,world.biome),soil);
+   const node=new T.Mesh(tileGeometry(mesh,patch),soil);
    node.position.set(mesh.x,0,mesh.z);node.receiveShadow=true;
    terrain.add(node);pages.set(k,{node,mesh,places});
    rebuilt++;stale=true;
@@ -100,9 +136,28 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
   const values=[];
   for(const {places} of pages.values())for(const v of places){
    if(Math.hypot(v.x-p.x,v.z-p.z)>32)continue;
-   values.push(v.flag===undefined?v:{...v,model:state.held.includes(v.flag)?"rome":"enemy"});
+   values.push(v.flag===undefined?v:{...v,model:v.region===world.frame.id&&state.held.includes(v.flag)?"rome":"enemy"});
   }
-  traffic=part(props,values);sun.shadow.needsUpdate=true;
+  for(const gate of gates){
+    const y=height(gate.x,gate.z);
+    if(y!==null)values.push({model:"rome",scale:.82,x:gate.x,y,z:gate.z,yaw:0});
+  }
+  traffic=part(props,values);
+  const stems=[];
+  for(const {mesh} of pages.values()){
+   const {n,h,x,z,delta,trail}=mesh;
+   if(Math.hypot(x+8-p.x,z+8-p.z)>25)continue;
+   for(let j=1;j<n;j+=2)for(let i=1;i<n;i+=2){
+    const index=j*(n+1)+i,a=x+i*delta,b=z+j*delta;
+    const scatter=Math.sin(a*57.14+b*27.285)*17463.435;
+    const t=scatter-Math.floor(scatter);
+    if(trail[index]>.031||t>.29+.23*Math.sin(a*1.9+b)*Math.cos(b-.71*a))continue;
+    if(Math.hypot(a-p.x,b-p.z)>17)continue;
+    stems.push([a,h[index]-.012,b,.13+.15*t,t<.024?2:0]);
+   }
+  }
+  flowers=meadow(props,stems,world.biome,world.seed);
+  sun.shadow.needsUpdate=true;
  }
  arrange();
  try{while(pending.length)await fill()}catch(err){clear(scene);soil.dispose();throw err}
@@ -130,7 +185,7 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
  const ui=document.createElement("div");
  ui.id="road-view";
  ui.innerHTML=`<div class="ride-bar"><button data-return>‹ Map</button><button data-bearing title="Turn toward the waypoint"><span>↑</span><b></b><small></small></button><button data-next title="Next waypoint">Next ›</button></div>
- <div class="ride-legend">WASD or arrows to ride · Drag to look · Shift to gallop · E for orders</div>
+ <div class="ride-place"></div><div class="ride-legend">WASD or arrows to ride · Drag to look · Shift to gallop · E for orders</div>
  <div class="ride-stick" role="group" aria-label="Drag to ride"><i></i></div>
  <div class="ride-actions"><button data-run aria-pressed="false">Gallop</button><button data-order></button><button data-enter></button></div>
  <div class="ride-lens"><button aria-label="Closer" data-closer>+</button><button aria-label="Wider" data-wider>−</button></div>`;
@@ -142,28 +197,42 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
  const save=()=>{try{storage?.setItem(slot,JSON.stringify({...p,key:world.key,revision:cfg.revision}))}catch{}};
  function orders(){
    near=null;
-   for(const s of world.sites){
+   const current=stream.here(p.x,p.z);
+   const inside=current===world;
+   for(const s of current?.sites??[]){
     const d=spacing(s,p);
     if(d<cfg.contact&&(!near||d<spacing(near,p)))near=s;
    }
-   if(near&&near.i!==course.i&&spacing(near,p)<3.5)course=near;
+   const gate=gates.find(g=>spacing(g,p)<4);
+   const localName=current?.frame.name??"Wild country";
    const dir=radians(Math.atan2(course.x-p.x,p.z-course.z)-p.yaw);
    find("[data-bearing] span").style.transform="rotate("+dir+"rad)";
    set("[data-bearing] b",course.name);
-   set("[data-bearing] small",Math.round(spacing(course,p)*58)+" m · "+route(state,course.i));
-   const eligible=near&&route(state,near.i)==="Open"&&state.supply>0&&state.roster.length>0;
-   find("[data-enter]").hidden=!eligible;
-   find("[data-order]").hidden=!near;
+   set("[data-bearing] small",Math.round(spacing(course,p)*58)+" m · "+localName);
+   set(".ride-place",gate?gate.name+" · "+gate.cost+" supply":near?near.name+" · "+(inside?routes[near.i]:"Scouting"):localName);
+   const eligible=!settled&&inside&&near&&routes[near.i]==="Open"&&state.supply>0&&state.roster.length>0;
+   find("[data-enter]").hidden=!eligible && !(gate&&settled);
+   find("[data-order]").hidden=!near||!inside||settled;
    if(near)set("[data-order]",near.name+" · Orders");
-   if(eligible)set("[data-enter]","Engage · 1 day / 1 supply");
+   if(eligible)set("[data-enter]",near.i===10&&state.siege?"Engage · "+state.siege.plan:"Engage · 1 day / 1 supply");
+   if(gate&&settled)set("[data-enter]","Cross "+gate.side+" · "+gate.cost+" supply");
    find("[data-next]").hidden=world.sites.length<2;
  }
  const reset=()=>{held.clear();drag=null;stickID=null;stick=[0,0];find(".ride-stick i").style.transform=""};
  const steer=()=>{p.yaw=Math.atan2(course.x-p.x,p.z-course.z);stale=true};
  const zoom=f=>{p.distance=clamp(p.distance*f,3.6,14);stale=true};
- const engage=()=>{if(!find("[data-enter]").hidden&&near)exit("march",near.i)};
- const intel=()=>{if(near)exit("intel",near.i)};
- function change(){course=world.sites[(world.sites.indexOf(course)+1)%world.sites.length];steer();orders()}
+ const engage=()=>{
+  if(find("[data-enter]").hidden)return;
+  const gate=gates.find(g=>spacing(g,p)<4);
+  if(gate&&settled)exit("cross",gate.side,{...p});
+  else if(near&&!settled)exit("march",near.i);
+ };
+ const intel=()=>{if(near&&!find("[data-order]").hidden)exit("intel",near.i)};
+ function change(){
+  const r=stream.here(p.x,p.z)??world;
+  const points=settled?gates:[...r.sites,...gates];
+  course=points[(points.indexOf(course)+1)%points.length];steer();orders();
+ }
  listen(find("[data-return]"),"click",()=>exit());
  listen(find("[data-enter]"),"click",engage);
  listen(find("[data-order]"),"click",intel);
@@ -209,9 +278,16 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
  listen(canvas,"wheel",e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))},{passive:false});
  function blocked(x,z){
   const b=at(x,z);if(!b)return true;
+  const region=stream.here(x,z);
+  if(region&&waterAt(region.sites,x,z)&&!waterAt(region.sites,p.x,p.z))return true;
   for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
    const t=pages.get(pageKey(ix(x)+i,ix(z)+j));if(!t)continue;
-   if(t.places.some(v=>v.r&&Math.hypot(v.x-x,v.z-z)<v.r+.08))return true;
+   // A mount restored beside a changed obstacle may move out, never further in.
+  if(t.places.some(v=>{
+    if(!v.r)return false;
+    const distance=Math.hypot(v.x-x,v.z-z);
+    return distance<v.r+.08&&distance<=spacing(v,p);
+  }))return true;
   }
   return false;
  }
@@ -245,7 +321,8 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
   const dt=previous?Math.min(.128,Math.max(0,(now-previous)*.001)):0;
   previous=now;
   if(pending.length&&!loading)fill().catch(err=>{console.error(err);exit()});
-  const moved=move(dt),w=holder.clientWidth,h=holder.clientHeight;
+  const running=unit.ride.speed>0;
+  const moved=move(dt)||running,w=holder.clientWidth,h=holder.clientHeight;
   if(!h||!w)return;
   if(moved)dirty=true;
   if(!moved&&!stale&&(!settings.motion||now-lastDraw<40)&&view.aspect===w/h)return;
@@ -254,7 +331,7 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
   lastDraw=now;stale=false;
   unit.x=p.x;unit.z=p.z;unit.y=y;unit.yaw=heading;
   stampShadow(y);guard.update(settings.motion?now:0);
-  if(settings.motion)traffic?.update(now);
+  if(settings.motion){traffic?.update(now);flowers?.(now*.001,false)}
   if(dirty&&now-stamp>500){save();stamp=now;dirty=false}
   if(unit.ride.speed>.2&&now-lastSound>440){lastSound=now;sound.play("hoof")}
   const dx=Math.sin(p.yaw),dz=-Math.cos(p.yaw);
@@ -272,10 +349,11 @@ export async function createRide({game,map,rig,surface,models,book,renderer,canv
   if(moved||sun.shadow.needsUpdate||settings.motion){sun.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true}
   orders();
   renderer.render(scene,view);
+  return true;
  }
  orders();
  return {frame,resize(){stale=true;},stats:()=>({x:p.x,z:p.z,y:unit.y,yaw:p.yaw,pitch:p.pitch,distance:p.distance,travel:p.travel,
- tiles:pages.size,pending:pending.length,created:rebuilt,tile:active,site:near?.i,goal:course.i,region:world.key,props:traffic?.parts,ready:lastDraw>0}),
+ tiles:pages.size,pending:pending.length,created:rebuilt,tile:active,site:near?.i,goal:course.i,region:world.key,district:stream.here(p.x,p.z)?.frame.id,regionCount:stream.regions.size,props:traffic?.parts,ready:lastDraw>0}),
  close(){
   open=false;save();reset();events.abort();ui.remove();contact.dispose();sun.shadow.dispose();clear(scene);
  }};

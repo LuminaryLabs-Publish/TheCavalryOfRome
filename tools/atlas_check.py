@@ -26,11 +26,11 @@ BOOT = """async () => {
  const {artOps}=await import('./imperium/atelier.mjs');
  const {createVista}=await import('./imperium/vista.mjs');
  const docs={};
- for(const id of ['theater','field','scenery','atelier','effects','landscape','routes','aftermath','settlement','maneuver','siege','frontier'])
+ for(const id of ['theater','field','scenery','atelier','effects','landscape','routes','aftermath','settlement','maneuver','siege','frontier','roam','range'])
    docs[id]=await (await fetch('./imperium/'+id+'.nexus')).json();
  const engine=await openGame({...docs,operations:artOps});
  const view=await createVista(engine,docs,document.querySelector('#view'),
-    ()=>{}, {motion:false,detail:false,fast:true},{});
+    ()=>{}, {motion:false,detail:false,fast:true},{play(){}});
  window.prepare=async state=>{
     const game=(await openGame({...docs,state})).n.campaign;
     const map=game.getMap();
@@ -44,6 +44,14 @@ BOOT = """async () => {
          ...['attacker','defender'].map(side=>board.units.filter(u=>u.side===side).length)];
     };
     return target;
+ };
+ window.mount=async state=>{
+    if (view.stats().ride) view.dismount();
+    const game=engine.n.campaign;
+    await game.command({type:"frontier-story",state});
+    await view.show(game.getState(),game.getMap());
+    await view.ride({state,storage:null,exit:()=>view.dismount()});
+    return game.getMap().region;
  };
  window.stats=view.stats;
 }"""
@@ -85,6 +93,25 @@ def main():
         chapters = list(map(int, selected.split(","))) if selected else list(range(1, 13))
         for i in chapters:
             key = "map-%02d" % i
+            if "ride" in sys.argv:
+                state = checkpoints[key]["state"]
+                region = page.evaluate("s=>mount(s)", state)
+                page.wait_for_function("stats().ride?.ready")
+                details = page.evaluate("stats()")
+                ride = details["ride"]
+                assert details["provider"] == ("WebGPU" if gpu else "WebGL2")
+                assert ride["region"] == "story/%d" % (i - 1)
+                assert ride["site"] == state["target"], ride
+                assert ride["tiles"] == 25 and ride["pending"] == 0
+                assert details["triangles"] > 10000, details
+                assert region in page.locator("[data-bearing] small").inner_text()
+                if os.getenv("CAPTURE"):
+                    file = Path(os.environ["CAPTURE"]) / ("ride-%02d.jpg" % i)
+                    page.screenshot(path=file, quality=90)
+                counts.append(details["textures"])
+                print(i, region, ride["tile"], details["textures"], details["calls"], flush=True)
+                assert not errors, errors
+                continue
             target = page.evaluate("s=>prepare(s)", checkpoints[key]["state"])
             for screen in ["map", "battle"]:
                 bridges, *bases = page.evaluate("engage()") if screen == "battle" else [0,0,0]

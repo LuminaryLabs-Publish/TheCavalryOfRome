@@ -350,6 +350,7 @@ export function report(s, ui) {
         "<p>" +
         body +
         "</p><h3>Choose a border road</h3>" +
+        (ui.canRide ? btn("explore","Ride to a border road","primary") : "") +
         roads(f, btn) +
         "<p>The journey is paid from the next column’s ten supply.</p>" +
         atlas(f) +
