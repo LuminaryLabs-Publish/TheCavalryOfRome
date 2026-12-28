@@ -44,6 +44,19 @@ with sync_playwright() as p:
     click('intel')
     assert 'High ground on the left' in page.locator('.scouting').inner_text()
     assert page.locator('.scouting svg g').count()==61
+    # Icon defaults used to squeeze the survey into 21 pixels. Verify its actual
+    # rendered extent, inherited stroke and fit, including a phone-sized viewport.
+    for width,height in [(390,844),(756,612)]:
+        page.set_viewport_size({"width":width,"height":height})
+        panel=page.locator(".scouting svg")
+        panel.wait_for()
+        box=panel.bounding_box()
+        assert box['height']>=75 and box['width']>=85,box
+        assert abs(box['width']/box['height']-164/148)<.02,box
+        assert panel.evaluate("el=>getComputedStyle(el.querySelector('path')).stroke")== 'none'
+        assert page.locator('.scouting').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+        if os.getenv('CAPTURE'):
+            page.screenshot(path=str(Path(os.environ['CAPTURE'])/f"survey-{width}.jpg"),animations="disabled",quality=90)
     assert state()==original
     click('back')
     click('march')

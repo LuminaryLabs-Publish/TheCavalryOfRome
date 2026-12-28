@@ -2108,8 +2108,29 @@ svg.parchment path {
   vector-effect: none;
 }
 
-.scouting {display:flex;gap:1rem;align-items:center;padding: .6rem .8rem;background:rgba(116,95,52,.12);border-block:1px solid #9d824f66;margin:.6rem auto 1rem}
-.scouting svg{width:36%;max-width:165px;flex-shrink:0}
-.scouting p{margin:.25rem 0!important}
-.scouting small{font-size: .82em}
-@media(max-width:480px){.scouting{gap:.5rem;padding:.5rem}.scouting p{font-size:.89rem!important}.scouting small{font-size:.72rem}}
+/* The terrain report is a map, so reset the global icon dimensions and outline. */
+.scouting {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: .6rem .8rem;
+  background: rgba(116, 95, 52, .12);
+  border-block: 1px solid #9d824f66;
+  margin: .6rem auto 1rem;
+}
+.scouting svg {
+  display: block;
+  width: 39%;
+  max-width: 174px;
+  height: auto;
+  aspect-ratio: 164 / 148;
+  stroke: none;
+  flex-shrink: 0;
+}
+.scouting p { margin: .25rem 0 !important; }
+.scouting small { font-size: .82em; }
+@media (max-width: 480px) {
+  .scouting { gap: .5rem; padding: .5rem; }
+  .scouting p { font-size: .89rem !important; }
+  .scouting small { font-size: .72rem; }
+}
