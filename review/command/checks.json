@@ -1,0 +1,605 @@
+{
+  "gameCommit": "fdc6d8d1d6c017a93a5021ca8ba7028ce4125ed2",
+  "pages": 52190671250,
+  "ground": {
+    "sites": 120,
+    "cells": 7320,
+    "corners": 1920,
+    "maxGap": 5.551115123125783e-17,
+    "worst": {
+      "site": "Tibur",
+      "model": "granary",
+      "dx": 0.47,
+      "dz": -0.47
+    }
+  },
+  "node": "24.24.0",
+  "suites": [
+    {
+      "tests": 147,
+      "pass": 147,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "tests": 147,
+      "pass": 147,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    },
+    {
+      "tests": 147,
+      "pass": 147,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0
+    }
+  ],
+  "noCouncilIdenticalRunsPerRoute": 3,
+  "noCouncilMatchesPreviousRelease": true,
+  "noCouncil": {
+    "conquest": {
+      "mode": "conquest",
+      "retries": 0,
+      "actions": 5090,
+      "battles": 120,
+      "won": 120,
+      "rounds": 731,
+      "capitals": 12,
+      "orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 4674
+    },
+    "frontier": {
+      "mode": "frontier",
+      "retries": 0,
+      "actions": 3199,
+      "battles": 72,
+      "won": 72,
+      "rounds": 455,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2881
+    },
+    "veteran": {
+      "mode": "veteran",
+      "retries": 1,
+      "actions": 4148,
+      "battles": 72,
+      "won": 72,
+      "rounds": 536,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2705
+    }
+  },
+  "councilIdenticalRunsPerRoute": 2,
+  "withOrders": [
+    {
+      "mode": "veteran",
+      "retries": 0,
+      "actions": 3629,
+      "battles": 72,
+      "won": 72,
+      "rounds": 521,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2677,
+      "council": 1,
+      "councils": 12,
+      "councilReports": 20
+    },
+    {
+      "mode": "frontier",
+      "retries": 0,
+      "actions": 3266,
+      "battles": 72,
+      "won": 72,
+      "rounds": 468,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2795,
+      "council": 1,
+      "councils": 12,
+      "councilReports": 20
+    },
+    {
+      "mode": "conquest",
+      "retries": 0,
+      "actions": 4891,
+      "battles": 120,
+      "won": 120,
+      "rounds": 694,
+      "capitals": 12,
+      "orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 4661,
+      "council": 1,
+      "councils": 12,
+      "councilReports": 37
+    },
+    {
+      "mode": "veteran",
+      "retries": 0,
+      "actions": 3934,
+      "battles": 72,
+      "won": 72,
+      "rounds": 563,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2699,
+      "council": 0,
+      "councils": 12,
+      "councilReports": 7
+    },
+    {
+      "mode": "frontier",
+      "retries": 0,
+      "actions": 3094,
+      "battles": 72,
+      "won": 72,
+      "rounds": 439,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 2821,
+      "council": 0,
+      "councils": 12,
+      "councilReports": 8
+    },
+    {
+      "mode": "conquest",
+      "retries": 0,
+      "actions": 4988,
+      "battles": 120,
+      "won": 120,
+      "rounds": 708,
+      "capitals": 12,
+      "orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 4721,
+      "council": 0,
+      "councils": 12,
+      "councilReports": 16
+    }
+  ],
+  "browser": "Chromium 143.0.7499.0, SwiftShader, reduced motion",
+  "webgpu": {
+    "orders": {
+      "provider": "WebGPU",
+      "sculpted": 83,
+      "textures": 7,
+      "calls": 90,
+      "triangles": 449929,
+      "zoom": 1,
+      "preview": 0,
+      "armyBases": [
+        0,
+        0
+      ],
+      "province": null,
+      "detailTier": 0,
+      "resolution": [
+        886,
+        423
+      ],
+      "screen": "map"
+    },
+    "council": {
+      "provider": "WebGPU",
+      "sculpted": 83,
+      "textures": 7,
+      "calls": 90,
+      "triangles": 449929,
+      "zoom": 1,
+      "preview": 0,
+      "armyBases": [
+        0,
+        0
+      ],
+      "province": null,
+      "detailTier": 0,
+      "resolution": [
+        886,
+        423
+      ],
+      "screen": "map"
+    },
+    "advance": {
+      "provider": "WebGPU",
+      "sculpted": 83,
+      "textures": 6,
+      "calls": 76,
+      "triangles": 315693,
+      "zoom": 1,
+      "preview": 10,
+      "armyBases": [
+        4,
+        2
+      ],
+      "province": "Tibur",
+      "detailTier": 0,
+      "resolution": [
+        886,
+        378
+      ],
+      "screen": "battle"
+    },
+    "inspection": {
+      "provider": "WebGPU",
+      "sculpted": 83,
+      "textures": 6,
+      "calls": 73,
+      "triangles": 314133,
+      "zoom": 3.28,
+      "preview": 0,
+      "armyBases": [
+        4,
+        2
+      ],
+      "province": "Tibur",
+      "detailTier": 0,
+      "resolution": [
+        886,
+        378
+      ],
+      "screen": "battle"
+    },
+    "forecasts": {
+      "provider": "WebGPU",
+      "sculpted": 83,
+      "textures": 6,
+      "calls": 74,
+      "triangles": 314893,
+      "zoom": 1,
+      "preview": 0,
+      "armyBases": [
+        4,
+        2
+      ],
+      "province": "Tibur",
+      "detailTier": 0,
+      "resolution": [
+        886,
+        378
+      ],
+      "screen": "battle"
+    }
+  },
+  "fallback": {
+    "orders": {
+      "provider": "Simplified board"
+    },
+    "council": {
+      "provider": "Simplified board"
+    },
+    "advance": {
+      "provider": "Simplified board"
+    },
+    "forecasts": {
+      "provider": "Simplified board"
+    }
+  },
+  "captures": {
+    "atlas-01-battle.jpg": "8611046624838630fc8dd50eb50ad9f93f02f421fb4ebb25499e670627a489f9",
+    "atlas-02-battle.jpg": "95b50d2671f70967130c7fe0157dac9e053c397907a68d475ad5c9c3c003b64e",
+    "atlas-06-battle.jpg": "7ef97894f78cb4fc5fa1ea9e1b443f7693d7605c943f9dec78e312e147812b2f",
+    "fallback-advance.jpg": "20d10851a60911abeb07e86c57b75dd4b94a085eb53387c68cfc620b316788d9",
+    "webgpu-advance.jpg": "3c2e260a7b433f8ddebee19b41184a20c52a1fae67e1ea14a85163199d628e12",
+    "webgpu-council.jpg": "93e63facaacb75d2c6c636c4ce257294c6bc73d63f813f4134d6881969ee50de",
+    "webgpu-inspection.jpg": "85d2e26474b93b87c34ad0a98b053cfc31e86ca70151e7fbb2431ec0225eb149",
+    "webgpu-orders.jpg": "8b76aa26a9aaaa04222e345fc786dea42a713b0775e81b1fba155d3fc4faae98"
+  },
+  "webgl2": {
+    "coverage": "Individual map and first engagement by theater across multiple browser runs. Some attempts crashed.",
+    "views": [
+      {
+        "site": "Tibur",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 90
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 72
+        }
+      },
+      {
+        "site": "Tyndaris",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 84
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 78
+        }
+      },
+      {
+        "site": "Dertosa",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 88
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 70
+        }
+      },
+      {
+        "site": "Hasta",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 77
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 68
+        }
+      },
+      {
+        "site": "Matisco",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 78
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 66
+        }
+      },
+      {
+        "site": "Novaesium",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 81
+        },
+        "battle": {
+          "bridges": 3,
+          "textures": 6,
+          "calls": 70
+        }
+      },
+      {
+        "site": "Tibiscum",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 77
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 69
+        }
+      },
+      {
+        "site": "Maroneia",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 90
+        },
+        "battle": {
+          "bridges": 3,
+          "textures": 6,
+          "calls": 81
+        }
+      },
+      {
+        "site": "Nicaea",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 82
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 70
+        }
+      },
+      {
+        "site": "Seleucia",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 81
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 68
+        }
+      },
+      {
+        "site": "Sabratha",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 85
+        },
+        "battle": {
+          "bridges": 0,
+          "textures": 6,
+          "calls": 69
+        }
+      },
+      {
+        "site": "Portus",
+        "map": {
+          "bridges": 0,
+          "textures": 7,
+          "calls": 91
+        },
+        "battle": {
+          "bridges": 3,
+          "textures": 6,
+          "calls": 82
+        }
+      }
+    ]
+  },
+  "webgpuHighDetail": {
+    "lookout": {
+      "provider": "WebGPU",
+      "resolution": [
+        1150,
+        745
+      ],
+      "detailTier": 1,
+      "triangles": 865835,
+      "sculpted": 83,
+      "textures": 9,
+      "zoom": 1,
+      "calls": 170
+    },
+    "sabine": {
+      "provider": "WebGPU",
+      "resolution": [
+        1150,
+        541
+      ],
+      "detailTier": 1,
+      "triangles": 652391,
+      "sculpted": 83,
+      "textures": 9,
+      "zoom": 1,
+      "calls": 141
+    },
+    "sabine-close": {
+      "provider": "WebGPU",
+      "resolution": [
+        1150,
+        541
+      ],
+      "detailTier": 2,
+      "triangles": 1474481,
+      "sculpted": 83,
+      "textures": 9,
+      "zoom": 1.728,
+      "calls": 155
+    },
+    "tibur": {
+      "provider": "WebGPU",
+      "resolution": [
+        1150,
+        485
+      ],
+      "detailTier": 1,
+      "triangles": 506764,
+      "sculpted": 83,
+      "textures": 8,
+      "zoom": 1,
+      "calls": 115
+    },
+    "tibur-close": {
+      "provider": "WebGPU",
+      "resolution": [
+        1150,
+        485
+      ],
+      "detailTier": 2,
+      "triangles": 1073908,
+      "sculpted": 83,
+      "textures": 8,
+      "zoom": 1.728,
+      "calls": 121
+    }
+  },
+  "interruptedDownloadPassed": true
+}

@@ -1,10 +1,64 @@
+# Commanding the road to Tibur
+
+[Play the campaign](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Game revision](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/fdc6d8d1d6c017a93a5021ca8ba7028ce4125ed2) · [GitHub Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52190671250) · [Check results](review/command/checks.json) · [Reproduce the tests](tools/README.md)
+
+![The grain route from Roma to Tibur in Chromium](review/command/webgpu-orders.jpg)
+
+Before marching, open the [War council](review/command/webgpu-council.jpg). Guard the carts and keep a legion alive to recover supply after winning. Race ahead and march in Wedge to start with an extra Command. You can change your decision until you march. Each of the twelve theaters has its own pair of orders. You can also leave the choice open and play the original route.
+
+## Five reviews
+
+| Pass | What changed | What we checked |
+| --- | --- | --- |
+| 1. Tibur | Put the approach road, fields and hexes into the ground material. The settlement now carries its identity from the map into battle. Moved the granary clear of a slope that cut through a corner. | The [full terrain check](tools/ground_check.mjs) passed on 7,320 hex centers and 1,920 building corners across all 120 sites. [Tibur charge preview](review/command/webgpu-advance.jpg). |
+| 2. Twelve theaters | The scenery factory lays out landmarks, cover, river channels, reeds and groves. Wind moves the plants. The coast uses explicit color channels after an earlier WebGPU frame showed black foam. | Checked 120 site layouts against the tactical boards and tested crossings and vegetation on the Rhine. These are layout tests. The browser sweep samples one march per theater. |
+| 3. Command and motion | A focused destination shows its legal route and cost. Press I or use the crosshair to switch between the overview and the selected formation. Riders, hands, reins, weapons and hooves move together. | Sampled 200 poses for each of the 24 formations. The [inspection view](review/command/webgpu-inspection.jpg) reached 3.28× and returned without spending an order or changing the saved battle. |
+| 4. Decisions | Each standing order changes deployment, reinforcements or the result of a victory. The journal keeps the choice. A chapter retry releases it for that chapter. | Checked cancellation, saving, invalid history, resource limits, rewards and a locked journal. In the browser, Race ahead survived a reload and opened the Wedge battle at 5 Command. |
+| 5. Scene changes | A larger army at Tyndaris exposed stale plinth colors. Roman and opposing units now use separate instanced bases. Halos and particles use dynamic colors. The illustrated board keeps its line widths on a narrow screen. | Compared the number of bases for each side with its actual deployment. Checked the [phone layout](review/command/fallback-advance.jpg) at 390 × 844 without 3D. |
+
+![A plotted charge before issuing the order](review/command/webgpu-advance.jpg)
+
+## Campaign verification
+
+The final suite passed **147 of 147** tests three times with no skips. Replaying each route without a standing order three times produced byte-identical result summaries to the Blender revision. These runs used the same campaign API and legal commands as the player. The automated player delegates combat. Across six additional runs with standing orders, it completed 528 battles without retrying a chapter. Repeating all six in reverse test order produced the same summaries. This checks that those routes are winnable. Human difficulty remains unmeasured. Rounds and victories count the retained campaign record. Retries can discard an earlier attempt.
+
+| Route | Council selection | Victories | Rounds | Retries | Capitals |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Conquest | No order | 120/120 | 731 | 0 | 12 |
+| Conquest | First in all 12 | 120/120 | 708 | 0 | 12 |
+| Conquest | Second in all 12 | 120/120 | 694 | 0 | 12 |
+| Frontier | No order | 72/72 | 455 | 0 | 12 |
+| Frontier | First in all 12 | 72/72 | 439 | 0 | 12 |
+| Frontier | Second in all 12 | 72/72 | 468 | 0 | 12 |
+| Veteran | No order | 72/72 | 536 | 1 | 12 |
+| Veteran | First in all 12 | 72/72 | 563 | 0 | 12 |
+| Veteran | Second in all 12 | 72/72 | 521 | 0 | 12 |
+
+## Rendering and limits
+
+These are browser checks against the served sandbox source in Chromium 143 using SwiftShader and reduced motion. The WebGPU campaign control test used the game shell at reduced detail. The WebGL2 test ran the scenery service at 680 × 398, loaded real campaign checkpoints and issued a march at each of twelve stops. Checks included the chosen destination, bridge count, team sizes and loaded models. The scene counters reported seven textures on the strategic maps and six on the battlefields.
+
+| [Tibur · four Roman formations](review/command/atlas-01-battle.jpg) | [Tyndaris · eight Roman formations](review/command/atlas-02-battle.jpg) |
+| --- | --- |
+| ![Four red and two blue bases at Tibur](review/command/atlas-01-battle.jpg) | ![Eight red and two blue bases at Tyndaris](review/command/atlas-02-battle.jpg) |
+
+![All three crossings at Novaesium with seven Roman and three opposing formations](review/command/atlas-06-battle.jpg)
+
+Long WebGL2 runs crashed, including one without screenshots. The individual map and battle results in [the check record](review/command/checks.json) come from separate runs. In later runs we capped the renderer JavaScript heap at 320 MB and used CPU-backed 2D canvases. No root cause is established. The [phone view](review/command/fallback-advance.jpg) used a simulated viewport.
+
+The first high-detail WebGPU attempts crashed. In a separate run without screenshot capture, both zoom cycles returned to the regular mesh tier. The Sabine Road went from 652,391 submitted triangles to 1,474,481. Tibur went from 506,764 to 1,073,908. The renderer reported 83 available Blender models at each stop. In a fresh browser, an intentionally incomplete model download triggered the backup geometry. These measurements describe submitted geometry and image resolution. They cannot predict hardware frame rates.
+
+The Pages job tested and deployed the static game. There was no change to GitHub workflows. The separate multiplayer host and the Nimble Fox package are outside this deployment. Frame rates, sustained memory use on physical hardware and independent player impressions still need measurement. See [engine coverage](DOMAINS.md) for the remaining native provider work.
+
+---
+
 # Blender miniatures and the Sabine hills
 
 [Play](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Native gallery](art/Miniatures.blend) · [Modeling guide](art/README.md) · [Blender evidence](review/sculpt/blender.json) · [Browser and campaign checks](review/sculpt/checks.json)
 
 ![The guard above the mist in Chromium](review/sculpt/lookout.jpg)
 
-The current playable revision is [a24dedf3](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/a24dedf37e59a784ad6fdf68074008ba844e0c06). The [Pages job](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52184404324) passed 132 tests and deployed the game. The opening view, two map views and two combat views below come from the sandbox browser. Blender renders show the source geometry under studio lighting.
+The earlier Blender revision was [a24dedf3](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/a24dedf37e59a784ad6fdf68074008ba844e0c06). The [Pages job](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52184404324) passed 132 tests and deployed the game. The opening view, two map views and two combat views below come from the sandbox browser. Blender renders show the source geometry under studio lighting.
 
 ## Five reviews
 
