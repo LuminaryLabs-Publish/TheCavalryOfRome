@@ -1,0 +1,357 @@
+{
+  "release": "1592b11a8ca46955dc08b202bb11b83c2daa1f6d",
+  "deployment": 52244532994,
+  "engine": "0.0.7",
+  "date": "2026-12-28",
+  "suite": {
+    "passed": 186,
+    "failed": 0,
+    "skipped": 0,
+    "checkout": "clean archive"
+  },
+  "qualification": "Chromium software rendering. Atlas opens the earned story checkpoints. Crossing tests restore the final approach and ride through it using keyboard input. Campaign traversal and frontier stress use command simulation.",
+  "webgl2": [
+    {
+      "chapter": 1,
+      "theater": "Italia",
+      "tile": "-2,-2",
+      "textures": 5,
+      "drawCalls": 70
+    },
+    {
+      "chapter": 2,
+      "theater": "Sicilia",
+      "tile": "-2,8",
+      "textures": 5,
+      "drawCalls": 81
+    },
+    {
+      "chapter": 3,
+      "theater": "Hispania",
+      "tile": "-14,7",
+      "textures": 5,
+      "drawCalls": 72
+    },
+    {
+      "chapter": 4,
+      "theater": "Alpes",
+      "tile": "-13,0",
+      "textures": 5,
+      "drawCalls": 74
+    },
+    {
+      "chapter": 5,
+      "theater": "Gallia",
+      "tile": "-24,-1",
+      "textures": 5,
+      "drawCalls": 72
+    },
+    {
+      "chapter": 6,
+      "theater": "Germania",
+      "tile": "-25,-8",
+      "textures": 5,
+      "drawCalls": 75
+    },
+    {
+      "chapter": 7,
+      "theater": "Dacia",
+      "tile": "-13,-10",
+      "textures": 5,
+      "drawCalls": 67
+    },
+    {
+      "chapter": 8,
+      "theater": "Thracia",
+      "tile": "-2,-7",
+      "textures": 5,
+      "drawCalls": 72
+    },
+    {
+      "chapter": 9,
+      "theater": "Asia Minor",
+      "tile": "9,-10",
+      "textures": 5,
+      "drawCalls": 76
+    },
+    {
+      "chapter": 10,
+      "theater": "Syria",
+      "tile": "20,-8",
+      "textures": 5,
+      "drawCalls": 74
+    },
+    {
+      "chapter": 11,
+      "theater": "Africa",
+      "tile": "19,-1",
+      "textures": 5,
+      "drawCalls": 73
+    },
+    {
+      "chapter": 12,
+      "theater": "Latium",
+      "tile": "8,0",
+      "textures": 5,
+      "drawCalls": 71
+    }
+  ],
+  "webgpu": [
+    {
+      "chapter": 1,
+      "theater": "Italia",
+      "tile": "-2,-2",
+      "textures": 5,
+      "drawCalls": 70
+    }
+  ],
+  "campaign": {
+    "mode": "conquest",
+    "retries": 1,
+    "chaptersRetried": {
+      "6": 1
+    },
+    "actions": 5798,
+    "battles": 120,
+    "won": 120,
+    "rounds": 775,
+    "capitals": 12,
+    "orders": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "renown": 4552
+  },
+  "frontierStress": {
+    "seeds": 10000,
+    "signatures": 2475,
+    "maps": 12,
+    "retries": 0,
+    "crossings": 1000,
+    "maxWorkingSet": 49,
+    "maxBytes": 16721,
+    "campaigns": 100,
+    "orders": 12885,
+    "diplomacy": 40,
+    "capitals": 53,
+    "defeats": 7,
+    "battles": 297,
+    "turns": 10000
+  },
+  "mobileViewport": {
+    "width": 390,
+    "height": 790,
+    "journey": {
+      "north": {
+        "x": 0,
+        "z": 63.6,
+        "y": -2.368515570622865,
+        "yaw": 3.141592653589793,
+        "pitch": 0.54,
+        "distance": 6.9,
+        "travel": 0,
+        "tiles": 25,
+        "pending": 0,
+        "created": 25,
+        "tile": "0,3",
+        "site": null,
+        "goal": 1,
+        "region": "story/0",
+        "district": "0/0",
+        "regionCount": 2,
+        "props": 805,
+        "ready": true
+      },
+      "beyond": {
+        "x": 6.20797955423783e-17,
+        "z": 64.10692000000002,
+        "y": -2.1974938456224358,
+        "yaw": 3.141592653589793,
+        "pitch": 0.54,
+        "distance": 6.9,
+        "travel": 0.5069200000000151,
+        "tiles": 25,
+        "pending": 0,
+        "created": 30,
+        "tile": "0,4",
+        "site": null,
+        "goal": 1,
+        "region": "story/0",
+        "district": "0/1",
+        "regionCount": 2,
+        "props": 801,
+        "ready": true
+      }
+    }
+  },
+  "treaty": {
+    "west": {
+      "x": 152.6,
+      "z": 29.493000000000002,
+      "y": 0.36359776600225424,
+      "yaw": 1.5707963267948966,
+      "pitch": 0.54,
+      "distance": 6.9,
+      "travel": 0,
+      "tiles": 25,
+      "pending": 0,
+      "created": 25,
+      "tile": "9,1",
+      "site": null,
+      "goal": null,
+      "region": "front/276/0/0",
+      "district": "0/0",
+      "regionCount": 2,
+      "props": 824,
+      "ready": true
+    },
+    "beyond": {
+      "x": 153.04346000000004,
+      "z": 29.493000000000002,
+      "y": 0.36221096445219075,
+      "yaw": 1.5707963267948966,
+      "pitch": 0.54,
+      "distance": 6.9,
+      "travel": 0.4434600000000444,
+      "tiles": 25,
+      "pending": 0,
+      "created": 25,
+      "tile": "9,1",
+      "site": null,
+      "goal": null,
+      "region": "front/276/0/0",
+      "district": "1/0",
+      "regionCount": 2,
+      "props": 824,
+      "ready": true
+    },
+    "east": {
+      "x": -152.95653999999996,
+      "z": 29.493000000000002,
+      "y": 0.3622109644521908,
+      "yaw": 1.5707963267948966,
+      "pitch": 0.54,
+      "distance": 6.9,
+      "travel": 0.4434600000000444,
+      "tiles": 25,
+      "pending": 0,
+      "created": 25,
+      "tile": "-10,1",
+      "site": null,
+      "goal": 1,
+      "region": "front/276/1/0",
+      "district": "0/0",
+      "regionCount": 2,
+      "props": 832,
+      "ready": true
+    }
+  },
+  "tiburBeforeAtlasPolish": {
+    "pass": {
+      "x": -27.726097410736365,
+      "z": -21.743891332231144,
+      "y": -1.3350146068353945,
+      "yaw": -2.728591593636859,
+      "pitch": 0.54,
+      "distance": 6.9,
+      "travel": 0,
+      "tiles": 25,
+      "pending": 0,
+      "created": 25,
+      "tile": "-2,-2",
+      "site": 1,
+      "goal": 1,
+      "region": "story/0",
+      "district": "0/0",
+      "regionCount": 2,
+      "props": 502,
+      "ready": true
+    },
+    "stride": {
+      "x": -28.30261071854995,
+      "z": -20.42826320623436,
+      "y": -1.2893966497523695,
+      "yaw": -2.728591593636859,
+      "pitch": 0.54,
+      "distance": 6.9,
+      "travel": 1.4363999999999906,
+      "tiles": 25,
+      "pending": 0,
+      "created": 25,
+      "tile": "-2,-2",
+      "site": 1,
+      "goal": 1,
+      "region": "story/0",
+      "district": "0/0",
+      "regionCount": 2,
+      "props": 502,
+      "ready": true
+    },
+    "resume": {
+      "x": -28.30261071854995,
+      "z": -20.42826320623436,
+      "y": -1.2893966497523695,
+      "yaw": -2.728591593636859,
+      "pitch": 0.54,
+      "distance": 6.9,
+      "travel": 1.4363999999999906,
+      "tiles": 25,
+      "pending": 0,
+      "created": 25,
+      "tile": "-2,-2",
+      "site": 1,
+      "goal": 1,
+      "region": "story/0",
+      "district": "0/0",
+      "regionCount": 2,
+      "props": 498,
+      "ready": true
+    },
+    "return": {
+      "x": -28.30261071854995,
+      "z": -20.42826320623436,
+      "y": -1.2893966497523695,
+      "yaw": -2.728591593636859,
+      "pitch": 0.54,
+      "distance": 6.9,
+      "travel": 1.4363999999999906,
+      "tiles": 25,
+      "pending": 0,
+      "created": 25,
+      "tile": "-2,-2",
+      "site": 1,
+      "goal": 1,
+      "region": "story/0",
+      "district": "0/0",
+      "regionCount": 2,
+      "props": 498,
+      "ready": true
+    }
+  },
+  "identicalPagesBytesSHA256": {
+    "imperium/battalions.mjs": "919cdf918d56701bef865e31a1cf8f4ba4b89e2e311c530efeef3e052332b11c",
+    "imperium/campaign.mjs": "57f23beba6bcc00032784e515e280eaf974008bcd36a5a4f817dc51fceb9553c",
+    "imperium/frontier-view.mjs": "3c89e9581b1b131cf3adae51cd96ab5e80ab968735006f0720eb4c21ec8fc4f2",
+    "imperium/main.mjs": "782312f6ac26367f4f54c5444735fb9dac521ffe16962050cc4eed8ef01b6a39",
+    "imperium/range.nexus": "f6e6fed2d282a3b86552841d23a5f9c8fc1fa1f1562aca3110007cefcb46893e",
+    "imperium/ride-view.mjs": "4efb677cde97a199d858765b981c70daddbecf1d37502eead20e497a8fb891f6",
+    "imperium/ride.css": "220c058aa64af8f254c938a481bf3a844c1c15e643397d0224baf2565628cf65",
+    "imperium/riding.mjs": "9ea5ba7314130ae8ba35696f270ef2cd76314f4bfe6aa53ac6ca372996a26ed0",
+    "imperium/roam.nexus": "2ace95dd7d94728c0266b0b143c113b0a9a62a79f9063022b2f9751379c848a5",
+    "imperium/sculpt.mjs": "945a46aa2846db5c11f4ce75279fea8592c822ddf530155f1ae2e51bb535350c",
+    "imperium/vista.mjs": "5b4810d7d2f1fe1f3d18dd3ea5746d9cccc665912adea6f8f37353c3a49c43ef",
+    "index.html": "3656a305e79b7b8fe472fa0f71e6d762a822828e723ef014ca097539ad934041",
+    "vendor/runtime.mjs": "58d89363b8dbfcfcb45ff61d3a19ada9cc7d538525150465b767e42ac2828276",
+    "vendor/graphics.mjs": "b445298ece4fba22b946cec66a9624bae81a4c1d0809d9a95291ea1678629bfd"
+  }
+}

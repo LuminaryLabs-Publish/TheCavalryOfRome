@@ -50,6 +50,7 @@ BOOT = """async () => {
     const game=engine.n.campaign;
     await game.command({type:"frontier-story",state});
     await view.show(game.getState(),game.getMap());
+    document.body.classList.add("riding");
     await view.ride({state,storage:null,exit:()=>view.dismount()});
     return game.getMap().region;
  };
@@ -75,6 +76,7 @@ def main():
             (base / path).symlink_to(root / "cavalry-of-rome" / path, target_is_directory=True)
         (base / "index.html").write_text(
             '<link rel="stylesheet" href="imperium/style.css">'
+            '<link rel="stylesheet" href="imperium/ride.css">'
             '<div id="view" style="position:fixed;inset:0"><div class="markers"></div></div>')
         server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=tmp))
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -104,6 +106,8 @@ def main():
                 assert ride["site"] == state["target"], ride
                 assert ride["tiles"] == 25 and ride["pending"] == 0
                 assert details["triangles"] > 10000, details
+                assert page.locator(".markers").is_hidden()
+                assert page.locator("[data-chart]").is_visible()
                 assert region in page.locator("[data-bearing] small").inner_text()
                 if os.getenv("CAPTURE"):
                     file = Path(os.environ["CAPTURE"]) / ("ride-%02d.jpg" % i)

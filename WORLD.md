@@ -1,6 +1,6 @@
 # The road from Tibur
 
-[Play the browser build](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Source for the published game](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/6ac2dbb8227947c4b6a1e01c91a6e59918ff688f) · [Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52227764768) · [Production spine](.agent/cavalry-of-rome-spine-v1.0.0.jsonl)
+[Play the browser build](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Source for the published game](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/1592b11a8ca46955dc08b202bb11b83c2daa1f6d) · [Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52244532994) · [Production spine](.agent/cavalry-of-rome-spine-v1.0.0.jsonl)
 
 ## Mounted reconnaissance
 
@@ -10,7 +10,13 @@ The original surveys share some coordinates. The riding atlas moves each theater
 
 The campaign and its expedition keep separate orders and separate local riding positions. Crossing a frontier on horseback only scouts it. After a treaty, defeat or victory, confirm one of the four border roads to transfer the army. The riding origin changes by an exact sector width or depth. Camera, travel, surface and grove locations remain aligned. **Engage** switches to the tactical board, and the report returns to the saddle when the war continues.
 
-[Italia approach](review/riding/north.jpg) · [Across the line in Sicilia](review/riding/beyond.jpg) · [Mounted atlas](review/riding/compass.jpg)
+[Tibur in WebGPU](review/riding/tibur.jpg) · [Italia approach](review/riding/north.jpg) · [Across the line in Sicilia](review/riding/beyond.jpg) · [Mounted atlas](review/riding/compass.jpg)
+
+### Riding checks
+
+The [check results](review/riding/validation.json) record the actual checkpoints. A clean archive passed 186 tests. Chromium rendered all 12 regions through WebGL2 on one renderer with five resident textures at each stop. Tibur also rendered through WebGPU. The phone-width test rode from Italia into Sicilia, loaded five fresh tiles and kept 25 in memory. The seeded frontier test rode across the east line, then confirmed the transfer after a treaty. Both journeys restored a position just short of the boundary. All four directions passed separate terrain and grove comparisons.
+
+The checks cover software rendering. Frame rates on physical devices, long play sessions and every possible generated crossing remain unverified. The shipped page matched the local player byte for byte on all twelve changed web assets and both bundled libraries.
 
 ## First battle
 
