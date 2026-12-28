@@ -1,3 +1,4 @@
+import { createRide } from "./ride-view.mjs";
 import {provinceTraffic} from "./settlement-view.mjs";
 import { meadow } from "./meadow.mjs";
 import { bearings } from "./bearings.mjs";
@@ -237,7 +238,7 @@ export async function createVista(
     last = 0,
     w = 1,
     h = 1,
-    traffic, lastBattle;
+    rider, traffic, lastBattle;
   const offset=(x,z)=>g?.chart.land?groundContact(g,x,z)-.058:0;
   const burstOnGround = (name,x,y,z,at,voice,to) => {
     const y0=offset(x,z);
@@ -364,6 +365,7 @@ export async function createVista(
       pendingPose = 0;
     }
     detailCheck();
+    rider?.resize();
     shadows.configure(settings.detail);
     redraw();
   }
@@ -869,6 +871,10 @@ export async function createVista(
   }
   function animate(now) {
     raf = requestAnimationFrame(animate);
+    if(rider){
+      if(!document.hidden)rider.frame(now);
+      return;
+    }
     if (!active || !rig || document.hidden || !w || !h) return;
     const cinema = atTitle || finale,
       elapsed = now - last;
@@ -983,6 +989,7 @@ export async function createVista(
     };
   }
   canvas.addEventListener("pointerdown", (e) => {
+    if(rider)return;
     drag = [e.clientX, e.clientY, ...pan];
     canvas.setPointerCapture(e.pointerId);
   });
@@ -1021,6 +1028,7 @@ export async function createVista(
   canvas.addEventListener(
     "wheel",
     (e) => {
+      if(rider)return;
       e.preventDefault();
       focus(...pan, zoom * Math.exp(-e.deltaY * 0.001));
     },
@@ -1046,6 +1054,21 @@ export async function createVista(
       dirty = true;
     },
     show,
+    async ride(options){
+      if(rider||battle||atTitle)throw Error("The march is underway");
+      drag=null;
+      rider=await createRide({game:engine.n.campaign,map,rig,surface,models,book,renderer,canvas,holder,clear,settings,sound,...options});
+      resize();
+      renderer.shadowMap.needsUpdate=true;
+    },
+    dismount(){
+      const active=rider;
+      rider=null;
+      active?.close();
+      sun.shadow.needsUpdate=renderer.shadowMap.needsUpdate=true;
+      dirty=true;
+      resize();
+    },
     march,
     preview,
     resize,
@@ -1063,6 +1086,7 @@ export async function createVista(
       playModels: book?.play.size ?? 0,
       distantTrees: book?.far.size ?? 0,
       ...metrics,
+      ...(rider?{screen:"ride",ride:rider.stats()}:{}),
     }),
   };
 }

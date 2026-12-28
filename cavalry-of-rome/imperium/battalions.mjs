@@ -102,6 +102,10 @@ function animateFormation(s, now) {
   root.rotation.set(0, a.yaw ?? 0, 0);
   root.scale.setScalar(a.scale);
   s.speed = s.strike = s.hit = s.rally = s.windup = s.brace = s.travel = 0;
+  if(a.ride){
+    s.speed=a.ride.speed;
+    s.travel=a.ride.travel/a.scale;
+  }
   if (a.route) {
     const phase = time * 0.38 + s.phase,
       t = 0.5 - 0.5 * Math.cos(phase);

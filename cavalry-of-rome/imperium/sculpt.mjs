@@ -212,7 +212,7 @@ export function sculptedGroup(
       tier +
       "/" +
       id +
-      (a.actions?.length || a.route ? "/" + batches.size : "");
+      (a.ride || a.actions?.length || a.route ? "/" + batches.size : "");
     if (!batches.has(key)) batches.set(key, { id, tier, actors: [] });
     const root = new T.Object3D();
     root.position.set(a.x, a.y, a.z);
@@ -257,7 +257,7 @@ export function sculptedGroup(
     // Animated crowns and idle formations share one deformation. Their
     // roots remain in the original instance buffer until they actually move.
     const moveRoots = actors.some(
-      ({ a }) => a.route || a.actions?.length || a.model === "ship",
+      ({ a }) => a.ride || a.route || a.actions?.length || a.model === "ship",
     );
     if (actor.joints.size || moveRoots) {
       mesh.frustumCulled = false;

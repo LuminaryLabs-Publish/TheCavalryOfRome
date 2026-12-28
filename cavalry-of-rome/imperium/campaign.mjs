@@ -1,3 +1,4 @@
+import { rideOps } from "./riding.mjs";
 import {frontierOps,frontierCommand,frontierMap,validateFrontier} from "./frontier.mjs";
 import {logisticsOps,validHistory,standardOf,validStandard} from "./logistics.mjs";
 import { settlementOps, updateRealm, validRealm } from "./settlement.mjs";
@@ -666,7 +667,7 @@ export const kit = (domain, createApi) =>
     stability: "candidate",
     createApi,
   });
-export async function openGame({ theater, field, landscape, settlement, maneuver, siege, frontier, routes, aftermath, state, operations = [] }) {
+export async function openGame({ theater, field, roam, range, landscape, settlement, maneuver, siege, frontier, routes, aftermath, state, operations = [] }) {
   const engine = createEngine({
     sequence: {
       operations: [
@@ -687,11 +688,14 @@ export async function openGame({ theater, field, landscape, settlement, maneuver
         ...logisticsOps,
         ...militaryOps,
         ...settlementOps,
+        ...rideOps,
         ...operations,
       ],
     },
   });
   const maps = engine.n.sequence.prepare(theater),
+    riding=roam && engine.n.sequence.prepare(roam),
+    rangeTiles=range && engine.n.sequence.prepare(range),
     commandStaff = military(engine,{maneuver,siege}),
     roads = routes && engine.n.sequence.prepare(routes),
     ledger = aftermath && engine.n.sequence.prepare(aftermath),
@@ -715,6 +719,15 @@ export async function openGame({ theater, field, landscape, settlement, maneuver
         const {land}=await terrain.run({request:{chapter:s.chapter,target:s.target,
           features:battle.board.featureCells,site:map.sites[s.target],frontier:map.frontier||null}});
         return {...land,routes:(await roads.run({request:{land}})).route};
+      },
+      async ridingGround(){
+        check(riding && current.chapter===0 && current.target===1 && !current.frontier,"Select Tibur first");
+        const land=await engine.n.campaign.scout();
+        check(land,"Scout the next road");
+        return (await riding.run({request:{map:world,lands:[land]}})).world;
+      },
+      async rangeTile(patch){
+        return rangeTiles.run({patch});
       },
       async command(a) {
         check(!busy, "Wait for the current order");

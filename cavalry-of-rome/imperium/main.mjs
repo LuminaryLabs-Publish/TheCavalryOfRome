@@ -264,6 +264,7 @@ function status() {
       false,
       "Open war journal",
     ) +
+    (canRide()?btn("explore","Ride","ride-open",false,"Explore on horseback (R)"):"")+
     (scene.inspect
       ? btn(
           "center",
@@ -402,6 +403,34 @@ function quarters() {
     "quarters",
   );
 }
+let roaming=false,returning=false;
+function canRide(){
+  return scene.ride && !b && s.phase==="map" && s.chapter===0 && s.target===1 && !s.frontier && route(s,1)==="Open";
+}
+async function startRide(){
+  if(locked||roaming||!canRide())return;
+  if(sheet.open)sheet.close();
+  roaming=true;
+  document.body.classList.add("riding");
+  try{
+    await scene.ride({state:s,storage,exit:finishRide});
+  }catch(e){
+    console.error(e); finishRide();note("Could not open riding ground");
+  }
+}
+async function finishRide(intent,site){
+  if(!roaming)return;
+  roaming=false;
+  document.body.classList.remove("riding");
+  scene.dismount();
+  if(site!==undefined && s.target!==site)await act({type:"inspect",i:site});
+  if(intent==="march" && route(s,site)==="Open" && s.target===site && s.supply&&s.roster.length){
+    returning=true;
+    await act({type:"march"});
+    returning=false;
+  }
+  else if(intent==="intel")intel();
+}
 let scoutReport="";
 function intel() {
   const p = map.sites[s.target],
@@ -434,6 +463,7 @@ function intel() {
         "Opposition · " + map.leader,
         "<p>" + esc(order.doctrine) + " " + esc(order.counter) + "</p>",
       ) +
+      (canRide()?btn("explore","Ride out · Explore terrain","primary"):"")+
       provinceButton(s,map) + siegePanel(s,btn) +
       btn("back", "Return to command", "primary"),
   );
@@ -1198,7 +1228,7 @@ async function act(a) {
     }[a.type];
     if (s.phase === "report") sound.play(s.report.win ? "win" : "defeat");
     else if (cue) sound.play(cue);
-    if(a.type==="march" && scene.march) {
+    if(a.type==="march" && scene.march && !returning) {
       try {await scene.march(prior);}
       catch(e) {console.warn("March view interrupted",e);}
     }
@@ -1264,7 +1294,7 @@ async function pick(id) {
   return act({ type: "move", unitId: u.id, q, r });
 }
 function action(id) {
-  if (!id || locked) return;
+  if (!id || locked || roaming) return;
   sound.unlock();
   if(frontierUI.action(id,s,{modal,btn,act,storage,readSave,validate,note,scoutReport}))return;
   if(provinceAction(id,s,map,modal,act)) return;
@@ -1298,6 +1328,7 @@ function action(id) {
   )
     sound.play("click");
   const handlers = {
+    explore:startRide,
     supply: quarters,
     plans,
     council: () => act({ type: "council", i: arg === "reset" ? null : +arg }),
@@ -1381,7 +1412,7 @@ function action(id) {
 async function boot() {
   const docs = {};
   await Promise.all(
-    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege", "routes", "aftermath", "frontier"].map(async (name) => {
+    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege", "routes", "aftermath", "frontier","roam","range"].map(async (name) => {
       const res = await fetch(new URL(name + ".nexus", import.meta.url));
       if (!res.ok) throw Error("Missing " + name + " factory");
       docs[name] = await res.json();
@@ -1428,7 +1459,7 @@ async function boot() {
     closeSheet();
   };
   document.addEventListener("keydown", (e) => {
-    if (atTitle || sheet.open || e.altKey || e.ctrlKey || e.metaKey || e.repeat)
+    if (roaming || atTitle || sheet.open || e.altKey || e.ctrlKey || e.metaKey || e.repeat)
       return;
     if (e.key === "Escape") {
       pause();
@@ -1472,6 +1503,7 @@ async function boot() {
       "=": "in",
       "-": "out",
       "?": "help",
+      ...(canRide()?{r:"explore"}:{}),
       ...(scene.inspect ? { i: "center" } : {}),
       ...(b ? { e: "end", n: "next" } : {}),
     }[e.key.toLowerCase()];

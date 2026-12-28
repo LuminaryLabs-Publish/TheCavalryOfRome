@@ -1,0 +1,34 @@
+{
+  "id": "rome.range",
+  "version": "1",
+  "inputs": {
+    "patch": "object"
+  },
+  "steps": [
+    {
+      "id": "relief",
+      "use": "rome.unbroken",
+      "version": "1",
+      "bind": {
+        "patch": "input.patch"
+      }
+    },
+    {
+      "id": "populate",
+      "use": "rome.wayside",
+      "version": "1",
+      "bind": {
+        "patch": "input.patch",
+        "mesh": "relief.mesh"
+      }
+    }
+  ],
+  "outputs": {
+    "mesh": "object",
+    "places": "array"
+  },
+  "publish": {
+    "mesh": "relief.mesh",
+    "places": "populate.places"
+  }
+}
