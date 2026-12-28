@@ -1,6 +1,6 @@
 # Rebuild the browser dependencies
 
-Use the public LuminaryLabs-Dev/NexusEngine branch 0.0.7 pinned to 7f5f0125d267c2b42e067b9f914b9d0c8bec60b3 as a sibling folder called engine. Its release constants report 0.0.7. Install three@0.185.0 and esbuild@0.25.12 in the build environment. From the project root put the esbuild executable on PATH and run `sh tools/bundle.sh`. The optional configured-scene host is external and never opened. The campaign installs its own game services and uses the engine Sequence API. The checked-in bundles and accompanying licenses allow the static host to work without npm downloads or CDN scripts.
+Use the project’s approved NexusEngine 0.0.7 source as a sibling folder called engine. Its release constants report 0.0.7. Install three@0.185.0 and esbuild@0.25.12 in the build environment. From the project root put the esbuild executable on PATH and run `sh tools/bundle.sh`. The optional configured-scene host is external and never opened. The campaign installs its own game services and uses the engine Sequence API. The checked-in bundles and accompanying licenses allow the static host to work without npm downloads or CDN scripts.
 
 The campaign ships eight short original music loops and twelve source clips for ambience and events under imperium/sound. The Web Audio mixer controls the music, ambience and effects buses, pitch variations, positional panning, voice caps, loop crossfades, muting and night compression. The earlier march remains for compatibility.
 
@@ -45,3 +45,21 @@ For the complete terrain check, run `node tools/ground_check.mjs`. This generate
 ## Shadow continuity
 
 Run `python tools/shadow_check.py webgl` or `python tools/shadow_check.py webgpu` in a Playwright environment. Set CHROMIUM to a local executable when needed. Set CAPTURE to an existing directory to save the key frames. The check drives the real Sabine Road renderer through four simulated 450 ms frame intervals, switches the detail preference off and back on, and marches into Tibur. It verifies actual shadow map state and counts distant tree instances that cast shadows. The controlled clock exercises the adaptive transition. Use normal gameplay on hardware for frame rate measurements.
+
+## Surveyed campaign and frontier
+
+Run these from the root with Node, Python Playwright and an installed Chromium. Use CHROMIUM to select an executable. On software graphics, finish each browser process before starting the next.
+
+```sh
+node tools/ground_check.mjs
+node tools/frontier-check.mjs
+python tools/road_check.py
+python tools/world_check.py
+python tools/world_check.py fallback
+node tools/fixtures.mjs > /tmp/rome-campaign.json
+FIXTURES=/tmp/rome-campaign.json python tools/road_check.py fallback
+```
+
+The road check opens the survey and marches into Tibur. With FIXTURES set it also loads the earned victory, opens credits and checks that a frontier inherits the veterans while preserving the story slot. BASE_URL selects an already hosted copy. The world check starts from the title, negotiates a treaty, crosses east, reloads the exact saved encounter, takes an order and withdraws. WORLD_WIDTH sets the WebGL viewport width. CAPTURE can point to a directory for frontier screenshots.
+
+The historical `traverse.mjs frontier` argument selects the shorter **authored** story route. Use `frontier-check.mjs` for generated wars. It checks neighboring surfaces, signatures, occupancy, activity after long absences and 100 consecutive wars. On a failed chapter, the campaign replay changes the approach and stance on retry without changing difficulty or granting resources.

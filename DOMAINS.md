@@ -1,15 +1,15 @@
 # NexusEngine coverage
 
-The 0.0.7 branch at 7f5f0125d267c2b42e067b9f914b9d0c8bec60b3 lists 28 top-level domains in src/core-domains/catalog.js. The package and release constant identify 0.0.7. The public MIT runtime is bundled from that branch. This table distinguishes native engine execution, game-owned code, providers and remaining scope. A domain appearing in the catalog does not prove a service is installed.
+NexusEngine 0.0.7 lists 28 top-level domains in src/core-domains/catalog.js. The package and release constant identify 0.0.7. The bundled runtime includes its license. This table distinguishes native engine execution, game-owned code, providers and remaining scope. A domain appearing in the catalog does not prove a service is installed.
 
-The campaign owns a single order stream. The installed campaign service rejects invalid transitions before committing its next state. The orders and presentation services connect the browser. Five typed Sequence documents resolve maps, deployments, model families, landscape placement and impact samples. The 3D adapter turns model parts into batches of meshes. The previous lane experiment, tactical demo and standalone multiplayer code are retained for compatibility.
+The campaign owns a single order stream. The installed campaign service rejects invalid transitions before committing its next state. The orders and presentation services connect the browser. Twelve typed Sequence documents resolve the theater, landscape, routes, deployments, movement and strike forecasts, sieges, settlement economy, aftermath, frontier wars, model families, scenery and impacts. The operations and limits are described in [World systems](WORLD.md). The 3D adapter turns model parts into batches of meshes. The previous lane experiment, tactical demo and standalone multiplayer code are retained for compatibility.
 
 | Domain | Current use | Remaining qualification or implementation |
 | --- | --- | --- |
 | actor | Identified formations with strength, action state, morale and persistent casualties in the game kit | Articulated gaits, hoof placement, riders, weapons, reins and standards are live. Native actor bindings and full skeletal blending remain open |
 | agent | Shared legal action policy for adaptive opposition and delegated orders | Full native agent orchestration and human difficulty testing |
 | asset | 83 registered miniatures in 23 families, 175 Blender exports across three detail tiers, packed 1K and 2K textures and 20 local audio clips | Independent close-range art review and hardware texture budgets |
-| authoring | Five editable .nexus sources, JavaScript operations, Blender scene and procedural modeling sources | Native assembly workbench, per-model independent art review |
+| authoring | Twelve editable .nexus sources, JavaScript operations, Blender scene and procedural modeling sources | Native assembly workbench, per-model independent art review |
 | build | Pinned browser bundles and existing Pages packaging | Native engine build target qualification |
 | camel | No Camel source in this web game | No Camel runtime exercised |
 | camera | Perspective opening and triumph, orthographic approach, drag, wheel, fit, tilted inspection of the selected province or formation and reduced motion | Physical touch and ultrawide testing |
@@ -32,7 +32,7 @@ The campaign owns a single order stream. The installed campaign service rejects 
 | runtime | Native createEngine, tick, service installation and Sequence prepare/run | Exact branch pinned. No independent stable 0.0.7 release claimed |
 | simulation | Native sampleParticles, product combat, economy, AI turn resolution and progression | Native campaign economy migration and long-run balance |
 | spatial | Native vector and interpolation math, axial board and terrain projection | Native spatial queries and fine intersection checks |
-| world | Twelve regional road networks with ten contested provinces and one base each, secondary objectives, extended scenery and patrolling guards | Independent testing of regional identity and progression pacing |
+| world | Twelve regional road networks with ten contested provinces and one base each, connected frontier sectors, provincial ledgers, road patrols and surveyed battle terrain | Independent testing of regional identity and progression pacing |
 | xr | Desktop and mobile browser interface | No XR presentation or headset validation |
 
 ## Release decision
