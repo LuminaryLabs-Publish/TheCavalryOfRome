@@ -7,6 +7,8 @@
  * Troop strength represents battle pips, NOT campaign soldier counts.
  */
 
+import { surveyGrid, slopeCost, marchQuality, sight, recoverFormation, engagement } from './maneuver-rules.mjs';
+
 export const COMBAT_RULES_VERSION = '0.1.0-sandbox';
 
 export const UNIT_STATS = Object.freeze({
@@ -125,6 +127,7 @@ export function reachableHexes(state, unitId) {
   if (state.outcome || !living(unit) || unit.side !== state.phase || unit.moved) return [];
   const stats = UNIT_STATS[unit.type];
   const features = featureMap(state);
+  const grid = state.land && surveyGrid(state);
   const visited = new Map([[hexKey(unit.q, unit.r), 0]]);
   const paths = new Map([[hexKey(unit.q, unit.r), []]]);
   const queue = [{ q: unit.q, r: unit.r, cost: 0 }];
@@ -135,7 +138,7 @@ export function reachableHexes(state, unitId) {
     for (const [dq, dr] of DIRECTIONS) {
       const next = { q: current.q + dq, r: current.r + dr };
       const step = moveCost(state, next, features);
-      const cost = current.cost + step;
+      const cost = current.cost + (grid && Number.isFinite(step) ? slopeCost(grid, current, next, step) : step);
       if (cost > stats.move || occupant(state, next.q, next.r, unit.id)) continue;
       const key = hexKey(next.q, next.r);
       if (cost < (visited.get(key) ?? Infinity)) {
@@ -149,6 +152,7 @@ export function reachableHexes(state, unitId) {
   return [...visited].map(([key, cost]) => {
     const [q, r] = key.split(',').map(Number);
     const path = paths.get(key);
+    if (grid) return {q, r, cost, steps: path.length, path, ...marchQuality(state, grid, unit, path)};
     return { q, r, cost, steps: path.length, path, charge: unit.type === 'heavy' && !unit.acted && path.length >= 2 };
   }).sort((a, b) => a.cost - b.cost || a.q - b.q || a.r - b.r);
 }
@@ -164,6 +168,7 @@ function roundCube(x, y, z) {
 }
 
 function clearLineOfSight(state, from, to) {
+  if (state.land) return sight(state, from, to);
   const dist = hexDistance(from, to);
   const features = featureMap(state);
   for (let i = 1; i < dist; i += 1) {
@@ -245,6 +250,7 @@ export function performCombatAction(original, command) {
     state.ordersRemaining = state.maxOrders;
     state.selectedUnitId = null;
     for (const unit of activeUnits(state, state.phase)) {
+      if (state.land) recoverFormation(state, unit);
       unit.moved = false;
       unit.acted = false;
       unit.movedSteps = 0;
@@ -265,6 +271,11 @@ export function performCombatAction(original, command) {
     unit.moved = true;
     // Difficult ground consumes more movement points, never more distance.
     unit.movedSteps = target.steps;
+    if (state.land) {
+      unit.fatigue = target.fatigue;
+      unit.runUp = target.charge;
+      unit.heading = target.heading;
+    }
     state.ordersRemaining -= 1;
     const event = { type: 'unit-moved', unitId: unit.id, q: unit.q, r: unit.r, cost: target.cost,
       steps: target.steps, path: target.path, charge: target.charge };
@@ -284,13 +295,16 @@ export function performCombatAction(original, command) {
     const distance = hexDistance(attacker, defender);
     const base = UNIT_STATS[attacker.type];
     const armor = UNIT_STATS[defender.type].armor;
-    const charge = attacker.type === 'heavy' && attacker.movedSteps >= 2 && distance === 1 ? 2 : 0;
+    const fight = state.land && engagement(state, attacker, defender);
+    const charge = fight?.charge ?? (attacker.type === 'heavy' && attacker.movedSteps >= 2 && distance === 1 ? 2 : 0);
     const moralePenalty = attacker.morale < 35 ? 1 : 0;
-    const damage = Math.max(1, Math.round(base.attack * fightingFraction(attacker)) + charge - armor - moralePenalty);
-    const dealt = applyDamage(defender, damage, charge ? 8 : 0);
+    const damage = Math.max(1, Math.round(base.attack * fightingFraction(attacker)) + charge - armor - moralePenalty + (fight?.adjustment ?? 0));
+    const dealt = applyDamage(defender, state.land ? Math.min(6, damage) : damage, fight?.shock ?? (charge ? 8 : 0));
+    if (state.land) attacker.fatigue = Math.min(8, (attacker.fatigue ?? 0) + 1);
     attacker.acted = true;
     state.ordersRemaining -= 1;
     const events = [{ type: 'unit-attacked', attackerId: attacker.id, defenderId: defender.id, damage: dealt, charge: charge > 0 }];
+    if (fight?.note) events[0].note = fight.note;
     // Immediate, once-per-exchange counterattack only at melee range.
     if (living(defender) && distance === 1) {
       const counter = Math.max(1, Math.round(UNIT_STATS[defender.type].counter * fightingFraction(defender)) - UNIT_STATS[attacker.type].armor);

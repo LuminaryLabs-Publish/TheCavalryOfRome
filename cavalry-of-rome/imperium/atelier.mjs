@@ -1,3 +1,4 @@
+import {landSurface, reliefAt} from "./landscape.mjs";
 import { library, climateRig } from "./surfaces.mjs";
 import { operation } from "./campaign.mjs";
 import { math, sampleParticles } from "../vendor/runtime.mjs";
@@ -123,7 +124,7 @@ function relief({ request: { map, battle }, chart }) {
     seed: map.id,
     battle: !!battle,
     palette: climates[biome],
-    segments: battle ? 112 : 200,
+    segments: chart.land ? 200 : battle ? 112 : 200,
     sites: map.sites.map((p) => [p.x, p.z, p.i % 10 ? 1.23 : 1.5]),
     roads: map.edges.map(([i, j]) => {
       const a = map.sites[i],
@@ -134,6 +135,9 @@ function relief({ request: { map, battle }, chart }) {
     }),
     plots: [],
   };
+  if(chart.land){
+    for(const p of chart.settlements)p.y=reliefAt(chart.land,p.x,p.z);
+  }
   // Reserve level terraces before meshing. Give the crop model a full grid
   // cell beyond its footprint so its foundation never hangs over a bank.
   if (!battle)
@@ -164,6 +168,14 @@ function relief({ request: { map, battle }, chart }) {
   return { ground: g };
 }
 export function height(g, x, z) {
+  if(g.chart?.land) {
+    let y=landSurface(g.chart.land,x,z);
+    for(const p of g.chart.settlements){
+      const d=Math.hypot(x-p.x,z-p.z);
+      if(d<p.r+.74)y=blend(p.y,y,(d-p.r)/.74);
+    }
+    return y;
+  }
   const s = g.seed,
     b = g.biome,
     region = regions[b];
@@ -280,7 +292,7 @@ function dress({ request: { map, battle }, ground: g }) {
   const tree = () =>
     forest ? "pine" : rand() < (desert ? 0.19 : 0.62) ? "oak" : "cypress";
   const put = (model, x, z, scale, yaw, y) =>
-    placements.push({ model, x, y, z, scale, yaw });
+    placements.push({ model, x, y:g.chart.land ? groundContact(g,x,z) : y, z, scale, yaw });
   const occupied = [];
   if (battle) {
     for (const { model, x, z, scale, yaw, r } of g.chart.settlements) {
@@ -388,7 +400,7 @@ function dress({ request: { map, battle }, ground: g }) {
         continue;
       const y = groundContact(g, x, z);
       if (
-        y < 0.116 ||
+        (!g.chart.land && y < 0.116) ||
         occupied.some(([a, b, w]) => sq(x - a) + sq(z - b) < sq(w + r))
       )
         continue;

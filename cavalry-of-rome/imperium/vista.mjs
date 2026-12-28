@@ -448,7 +448,7 @@ export async function createVista(
     const res = await layout.run({
       request: {
         map,
-        battle: battle ? { features: battle.features, target } : null,
+        battle: battle ? { features: battle.features, target, ...(battle.land?{land:battle.land}:{}) } : null,
       },
     });
     g = res.ground;
@@ -486,7 +486,7 @@ export async function createVista(
     );
     const sea = surface(rig.materials.sea, { vertexColors: true });
     water = ocean(ground, battle ? sea : soundings(sea, g, terrain));
-    if (battle) water.position.y = -1;
+    if (battle) water.position.y = battle.land ? -5 : -1;
     breeze = meadow(ground, res.clumps, g.biome, g.chart.seed);
     current = watercourse(ground, g.chart, surface, rig.materials.sea);
     if (!battle) {
@@ -550,6 +550,7 @@ export async function createVista(
   );
   const transform = new T.Matrix4();
   function stamp(mesh, x, y, z, r, color) {
+    if (g.chart.land) y+=groundContact(g,x,z)-0.058;
     transform.makeScale(r, r, r).setPosition(x, y, z);
     mesh.setMatrixAt(mesh.count, transform);
     if (mesh.instanceColor) mesh.setColorAt(mesh.count, C(color));
@@ -696,7 +697,7 @@ export async function createVista(
         const [x, z] = point(c);
         stamp(highlights, x, 0.081, z, 1, c.charge ? 0xffdc7e : 0x9cded9);
         marker(
-          [x, 0.14, z],
+          [x, groundContact(g,x,z)+.082, z],
           "move",
           "◆",
           "Move to " + key(c.q, c.r) + " · " + c.cost + " movement",
@@ -717,7 +718,7 @@ export async function createVista(
           chosen ? 0xffda47 : target ? 0xff5126 : own ? 0xffc37d : 0x72d3ff,
         );
         marker(
-          [x, 0.135, z + 0.566],
+          [x, groundContact(g,x,z)+.077, z + 0.566],
           "squad " +
             u.side +
             (chosen ? " selected" : "") +
@@ -780,7 +781,8 @@ export async function createVista(
           key: u.id + j,
           model: u.side + u.type,
           x: x + j * 0.252,
-          y: 0.19,
+          y: groundContact(g,x,z)+.132,
+          walkHeight: g.chart.land ? (a,b)=>groundContact(g,a,b)+.132 : null,
           z,
           scale: u.type === "heavy" ? 0.62 : 0.615,
           yaw: u.side === "attacker" ? Math.PI : 0,
@@ -899,6 +901,7 @@ export async function createVista(
       peakParticles,
       detailTier,
       resolution: [canvas.width, canvas.height],
+      land: battle?.land ? [battle.land.key,Math.min(...battle.land.cells.map(c=>c.h)),Math.max(...battle.land.cells.map(c=>c.h))] : null,
       screen: cinema ? "film" : battle ? "battle" : "map",
     };
   }

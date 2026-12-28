@@ -1,0 +1,21 @@
+{
+  "id": "rome.settlement",
+  "version": "1",
+  "inputs": { "turn": "object" },
+  "steps": [
+    {
+      "id": "census", "use": "rome.steward", "version": "1",
+      "bind": { "turn": "input.turn" }
+    },
+    {
+      "id": "roads", "use": "rome.caravans", "version": "1",
+      "bind": { "district": "census.district" }
+    },
+    {
+      "id": "audit", "use": "rome.balance", "version": "1",
+      "bind": { "district": "roads.district" }
+    }
+  ],
+  "outputs": { "result": "object" },
+  "publish": { "result": "audit.result" }
+}

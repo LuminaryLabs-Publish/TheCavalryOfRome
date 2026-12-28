@@ -4,6 +4,7 @@
  * No vision encoder is necessary for structured, public hex-map perception.
  */
 import {DOCTRINE_DEFS,DOCTRINE_IDS,dispatchMultiplayerAction,RULES} from '../turn-rules.mjs';
+import {positionBonus, engagement} from '../../tactical/maneuver-rules.mjs';
 import {reachableHexes,attackableUnits,hexDistance} from '../../tactical/hex-combat.mjs';
 import {encodePolicyOnnx} from './onnx-export.mjs';
 
@@ -173,12 +174,12 @@ function possible(state,side,model){
  const p=state.players[side],out=[];
  for(const unit of alive(state,side)){
   if(p.command>=2)for(const target of attackableUnits(state.battle,unit.id))
-   out.push({command:{type:'attack',unitId:unit.id,targetUnitId:target.unitId},score:1.6+model.aggression+.3*next(model)});
+   out.push({command:{type:'attack',unitId:unit.id,targetUnitId:target.unitId},score:1.6+model.aggression+.3*next(model)+(state.battle.land ? .15 * engagement(state.battle,unit,state.battle.units.find(u=>u.id===target.unitId)).adjustment : 0)});
   if(p.command>=1)for(const cell of reachableHexes(state.battle,unit.id)){
    const enemies=alive(state,side==='attacker'?'defender':'attacker');
    const oldDist=enemies.length?Math.min(...enemies.map(e=>hexDistance(unit,e))):6;
    const newDist=enemies.length?Math.min(...enemies.map(e=>hexDistance(cell,e))):6;
-   out.push({command:{type:'move',unitId:unit.id,q:cell.q,r:cell.r},score:.3+(oldDist-newDist)*model.aggression*.4+next(model)*.65});
+   out.push({command:{type:'move',unitId:unit.id,q:cell.q,r:cell.r},score:.3+(oldDist-newDist)*model.aggression*.4+next(model)*.65+(state.battle.land ? positionBonus(state.battle,unit,cell) : 0)});
   }
   if(p.command>=1&&!unit.moved&&!unit.acted&&unit.morale<85)
    out.push({command:{type:'rally',unitId:unit.id},score:.5+(85-unit.morale)/90+next(model)*.2});

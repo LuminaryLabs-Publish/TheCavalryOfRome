@@ -26,7 +26,8 @@ export function strikeReport(board, unitId, targetUnitId) {
         : "unit " + attacker.status
       : "enemy " + defender.status;
   return (
-    (charge ? "Charge" : "Strike") + " · " + damage + " damage · " + outcome
+    (charge ? "Charge" : "Strike") + " · " + damage + " damage · " + outcome +
+    (result.events[0].note ? " · " + result.events[0].note : "")
   );
 }
 
@@ -49,18 +50,24 @@ export function marchReport(game, unit, move) {
   if (!result.accepted) return "Route closed";
   const player = result.state.players.attacker;
   const bonus =
-    player.momentum > game.players.attacker.momentum ? " · +1 momentum" : "";
+    (player.momentum > game.players.attacker.momentum ? " · +1 momentum" : "") +
+    (move.note ? " · " + move.note : "");
   if (
     !unit.acted &&
     player.command >= 2 &&
     result.state.battle.ordersRemaining
   ) {
-    const enemy = attackableUnits(result.state.battle, unit.id).length;
+    const available = attackableUnits(result.state.battle, unit.id);
+    const enemy = available.length;
+    const charge = move.charge && (!game.battle.land || available.some((t) =>
+      performCombatAction(result.state.battle, {
+        type: "attack", unitId: unit.id, targetUnitId: t.unitId,
+      }).events[0]?.charge));
     if (enemy)
       return (
         prefix +
         " · " +
-        (move.charge ? "charge" : "strike") +
+        (charge ? "charge" : "strike") +
         " available" +
         bonus
       );

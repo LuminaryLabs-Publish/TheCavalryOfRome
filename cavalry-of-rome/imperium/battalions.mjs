@@ -205,6 +205,7 @@ function animateFormation(s, now) {
       }
     }
   }
+  if(a.walkHeight)root.position.y+=a.walkHeight(root.position.x,root.position.z)-a.y;
   if (a.retired && now >= a.retired) root.scale.setScalar(0.00001);
   root.updateMatrix();
   if (s.articulate) {

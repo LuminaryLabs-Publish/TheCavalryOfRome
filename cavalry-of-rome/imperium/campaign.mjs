@@ -1,3 +1,6 @@
+import { settlementOps, updateRealm, validRealm } from "./settlement.mjs";
+import { militaryOps, military, validMilitary } from "./maneuver.mjs";
+import { landscapeOp } from "./landscape.mjs";
 import {
   chooseCouncil,
   deployCouncil,
@@ -155,6 +158,8 @@ export function validate(s) {
       (s.held.includes(10) && (s.phase === "victory") === (s.chapter === 11)),
     "Invalid chapter boundary",
   );
+  check(validRealm(s),"Invalid provincial records");
+  check(validMilitary(s),"Invalid military state");
   check(!!s.session === (s.phase === "battle"), "Invalid encounter");
   if (s.session) {
     const t = s.session.battle,
@@ -456,7 +461,7 @@ const fail = (s) =>
   s.morale <= 0 ||
   s.day >= (s.difficulty === "veteran" ? 14 : 19) ||
   (!s.roster.length && s.gold < 17);
-async function apply(s, a, map, field) {
+async function apply(s, a, map, field, terrain, commandStaff) {
   const action = a.type;
   if (action === "new") return begin(a.difficulty);
   if (action === "retry") {
@@ -483,6 +488,7 @@ async function apply(s, a, map, field) {
   if (s.phase === "battle") {
     const cmd = action === "delegate" ? advise(s.session.battle) : a;
     const prior = s.session.battle.sequence;
+    await commandStaff.order(s,cmd);
     const res = await actCampaign(s.session, cmd);
     check(res.accepted, res.reason);
     s.session = res.session;
@@ -561,6 +567,7 @@ async function apply(s, a, map, field) {
       for (const u of s.roster) u.hp = Math.min(capacity(u), u.hp + 2);
       if (fail(s)) s.phase = "lost";
       break;
+    case "siege": await commandStaff.siege(s,a.plan); break;
     case "march": {
       check(
         route(s, s.target) === "Open",
@@ -616,7 +623,12 @@ async function apply(s, a, map, field) {
             Math.max(20, s.morale + [0, -8, 12][s.stance]),
           );
         }
+      if(terrain) {
+        const {land} = await terrain.run({request:{chapter:s.chapter,target:s.target,features:t.battle.features}});
+        if(land.enabled)t.battle.land=land;
+      }
       deployCouncil(s, t);
+      await commandStaff.deploy(s);
       s.phase = "battle";
       s.day++;
       s.supply--;
@@ -643,7 +655,7 @@ export const kit = (domain, createApi) =>
     stability: "candidate",
     createApi,
   });
-export async function openGame({ theater, field, state, operations = [] }) {
+export async function openGame({ theater, field, landscape, settlement, maneuver, siege, state, operations = [] }) {
   const engine = createEngine({
     sequence: {
       operations: [
@@ -659,11 +671,17 @@ export async function openGame({ theater, field, state, operations = [] }) {
           { battle: "object" },
           ({ orders }) => ({ battle: encounter(orders) }),
         ),
+        landscapeOp,
+        ...militaryOps,
+        ...settlementOps,
         ...operations,
       ],
     },
   });
   const maps = engine.n.sequence.prepare(theater),
+    commandStaff = military(engine,{maneuver,siege}),
+    towns = settlement && engine.n.sequence.prepare(settlement),
+    terrain = landscape && engine.n.sequence.prepare(landscape),
     fields = engine.n.sequence.prepare(field);
   let current = restore(clone(state ?? begin())),
     world = (await maps.run({ chapter: current.chapter })).map,
@@ -676,9 +694,10 @@ export async function openGame({ theater, field, state, operations = [] }) {
         check(!busy, "Wait for the current order");
         busy = true;
         try {
-          const next = validate(
-            await apply(clone(current), clone(a), world, fields),
-          );
+          const next = a.type === "province" ? clone(current) :
+            await apply(clone(current), clone(a), world, fields, terrain, commandStaff);
+          await updateRealm(current,next,a,world,towns);
+          validate(next);
           const nextWorld =
             next.chapter === current.chapter
               ? world

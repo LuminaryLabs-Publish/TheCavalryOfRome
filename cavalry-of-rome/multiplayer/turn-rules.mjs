@@ -3,6 +3,7 @@
  * Unlike section-command card systems, any ready unit may receive ordinary orders.
  * Doctrine cards affect resources, not command authorization.
  */
+import {siegeTurn} from '../tactical/maneuver-rules.mjs';
 import {createEncounterCombatState, performCombatAction} from '../tactical/hex-combat.mjs';
 
 export const MULTIPLAYER_RULES_VERSION = '1.0.0';
@@ -104,6 +105,7 @@ export function dispatchMultiplayerAction(original,side,command){
   const next=s.players[other(side)];next.command=RULES.command;next.doctrinePlayed=false;next.surged=false;next.roadMomentumEarned=false;
   // Losing both ferry terminals delays the first enemy response in Thracia.
   if(side==='attacker'&&s.ferriesCut===true&&s.battle.turn===1)next.command-=2;
+  if(side==='attacker'&&s.battle.land)siegeTurn(s.battle,next);
   const e=addEvent(s,'activation-ended',{side,finishedSide:side,nextSide:other(side)});
   const limit=finishTwentyRounds(s);
   return ok(s,limit?[e,limit]:[e]);
@@ -114,9 +116,10 @@ export function dispatchMultiplayerAction(original,side,command){
  const unit=original.battle.units.find(u=>u.id===command.unitId);
  if(!unit||unit.side!==side||!alive(unit))return bad(original,'Select an available friendly formation');
  if(command.type==='rally'){
-  if(unit.moved||unit.acted||unit.morale>=100||original.battle.ordersRemaining<=0)return bad(original,'Formation cannot rally now');
+  if(unit.moved||unit.acted||(unit.morale>=100&&!(original.battle.land&&unit.fatigue))||original.battle.ordersRemaining<=0)return bad(original,'Formation cannot rally now');
   const s=clone(original),u=s.battle.units.find(u=>u.id===unit.id);
   u.morale=cap(u.morale+25,100);u.moved=true;u.acted=true;
+  if(s.battle.land)u.fatigue=0;
   s.players[side].command-=1;s.battle.ordersRemaining--;
   return ok(s,[addEvent(s,'formation-rallied',{unitId:u.id,morale:u.morale})]);
  }

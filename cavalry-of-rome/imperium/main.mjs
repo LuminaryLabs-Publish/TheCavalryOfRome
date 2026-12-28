@@ -1,3 +1,5 @@
+import { provinceButton, provinceReport, provinceAction } from "./settlement-view.mjs";
+import { fieldBrief, siegePanel } from "./maneuver.mjs";
 import { parchment, placeZ } from "./parchment.mjs";
 import { createSound } from "./sound.mjs";
 import {
@@ -381,6 +383,7 @@ function quarters() {
       " of 8 formations · " +
       s.gold +
       " denarii</p>" +
+      provinceButton(s,map) +
       block("Recruit", '<div class="roster">' + hire + "</div>") +
       block("Survivors", troops || "<p>Recruit before you march.</p>") +
       "<p>Rest for 3 supply, up to 2 strength per formation, 5 morale and " +
@@ -422,6 +425,7 @@ function intel() {
         "Opposition · " + map.leader,
         "<p>" + esc(order.doctrine) + " " + esc(order.counter) + "</p>",
       ) +
+      provinceButton(s,map) + siegePanel(s,btn) +
       btn("back", "Return to command", "primary"),
   );
 }
@@ -602,7 +606,7 @@ function unitInfo() {
       " range · " +
       st.attack +
       " attack</p>" +
-      routeList() +
+      fieldBrief(b,u) + routeList() +
       block(
         "Latest orders",
         events.map((x) => "<p>" + esc(x) + "</p>").join("") ||
@@ -769,6 +773,7 @@ function report() {
               : "")
           : "Your survivors returned to camp. Review your strength before marching again.") +
         "</p>" +
+        provinceReport(s,map) +
         (r.councilEffect ? block("War council", esc(r.councilEffect)) : "") +
         (r.objective ? block("Theater order", esc(r.objective)) : "") +
         btn("ack", "Continue", "primary"),
@@ -1186,6 +1191,7 @@ async function act(a) {
       root.querySelector('[data-ui="plans"]')?.focus({ preventScroll: true });
     }
     if (a.type === "recruit") note(names[a.rank] + " recruited");
+    if(a.type==="province") note("Provincial order issued · "+map.sites[a.i].name);
     if (a.type === "rest" && s.phase === "map")
       note("Camp rested · strength and supplies restored");
     if (hits.length && b) note(hits.map(eventSummary).join(" · "));
@@ -1237,6 +1243,7 @@ async function pick(id) {
 function action(id) {
   if (!id || locked) return;
   sound.unlock();
+  if(provinceAction(id,s,map,modal,act)) return;
   const [cmd, arg] = id.split("-");
   if (
     [
@@ -1271,6 +1278,7 @@ function action(id) {
     plans,
     council: () => act({ type: "council", i: arg === "reset" ? null : +arg }),
     records: journal,
+    siege:()=>act({type:"siege",plan:arg}),
     objective: journal,
     begin: newCampaign,
     credits,
@@ -1349,7 +1357,7 @@ function action(id) {
 async function boot() {
   const docs = {};
   await Promise.all(
-    ["theater", "field", "atelier", "scenery", "effects"].map(async (name) => {
+    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege"].map(async (name) => {
       const res = await fetch(new URL(name + ".nexus", import.meta.url));
       if (!res.ok) throw Error("Missing " + name + " factory");
       docs[name] = await res.json();

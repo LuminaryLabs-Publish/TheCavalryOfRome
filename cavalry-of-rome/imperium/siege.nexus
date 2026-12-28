@@ -1,0 +1,23 @@
+{
+  "id": "rome.siege",
+  "version": "1",
+  "inputs": {
+    "request": "object"
+  },
+  "steps": [
+    {
+      "id": "plan",
+      "use": "rome.invest",
+      "version": "1",
+      "bind": {
+        "request": "input.request"
+      }
+    }
+  ],
+  "outputs": {
+    "result": "object"
+  },
+  "publish": {
+    "result": "plan.result"
+  }
+}

@@ -101,6 +101,10 @@ export function survey({ request: { map, battle } }) {
       ]);
     }
   }
+  const land=battle.land;
+  if(land?.road?.length && routes.length) {
+    routes[0]=[...routes[0].slice(0,4),...land.road,...routes[0].slice(-4)];
+  }
   const channel = [];
   if (ford.length || cells.some((c) => c.type === "river")) {
     for (let i = -128; i <= 128; i++) {
@@ -118,6 +122,6 @@ export function survey({ request: { map, battle } }) {
     }
   }
   return {
-    chart: { seed, site: site.name, settlements, cells, channel, routes },
+    chart: { ...(land?{land}:{}), seed, site: site.name, settlements, cells, channel, routes },
   };
 }
