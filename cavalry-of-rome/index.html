@@ -20,6 +20,8 @@
     <link rel="stylesheet" href="./imperium/settlement.css" />
     <link rel="stylesheet" href="./imperium/frontier.css" />
     <link rel="stylesheet" href="./imperium/ride.css" />
+    <link rel="stylesheet" href="./imperium/valley.css" />
+    <script type="importmap">{"imports":{"three":"./vendor/graphics.mjs"}}</script>
   </head>
   <body class="at-title">
     <header>
@@ -45,8 +47,11 @@
         <div class="markers"></div>
         <div id="key"></div>
         <div class="camera">
+          <button data-ui="atlas" title="Campaign atlas (C)" aria-label="Campaign atlas">Atlas</button>
+          <button data-ui="left" title="Orbit left" aria-label="Orbit left">↶</button>
+          <button data-ui="right" title="Orbit right" aria-label="Orbit right">↷</button>
           <button data-ui="in" aria-label="Zoom in" title="Zoom in">+</button>
-          <button data-ui="fit" aria-label="Fit board" title="Fit board">
+          <button data-ui="fit" aria-label="Reset view" title="Reset view">
             ◎
           </button>
           <button data-ui="out" aria-label="Zoom out" title="Zoom out">

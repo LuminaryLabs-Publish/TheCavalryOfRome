@@ -60,9 +60,10 @@ with sync_playwright() as p:
             }
             const w=await g.ridingGround();
             const gate=crossings(w,g.getMap()).find(g=>g.side==='east');
-            const p=frontier?{x:gate.x-.4,z:gate.z,yaw:Math.PI/2}:{x:0,z:63.6,yaw:Math.PI};
+            // A dry boundary on the valley survey crosses tile z=48.
+            const p=frontier?{x:gate.x-.4,z:gate.z,yaw:Math.PI/2}:{x:51.5,z:47.4,yaw:Math.PI};
             console.log(JSON.stringify({state:g.getState(),ride:{...p,key:w.key,
-                revision:w.profile.revision,pitch:.54,distance:6.9,travel:0}}));
+                revision:frontier?w.profile.revision:3,pitch:.54,distance:6.9,travel:0}}));
         """, "frontier" if frontier else "story"],cwd=root/"imperium")
         saved=json.loads(data)
         if frontier:
@@ -105,7 +106,7 @@ with sync_playwright() as p:
         mount()
         start=snap("west" if frontier else "north")
         assert start["district"]=="0/0"
-        target="1/0" if frontier else "0/1"
+        target="1/0"
         page.keyboard.down("w")
         page.wait_for_function("d=>GameHost.stats().ride.district===d",arg=target)
         page.keyboard.up("w")

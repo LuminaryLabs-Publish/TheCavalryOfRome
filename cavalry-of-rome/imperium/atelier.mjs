@@ -170,6 +170,7 @@ function relief({ request: { map, battle }, chart }) {
   return { ground: g };
 }
 export function height(g, x, z) {
+  if (g.surfaceAt) return g.surfaceAt(x, z);
   if(g.chart?.land) {
     let y=landSurface(g.chart.land,x,z);
     for(const p of g.chart.settlements){
@@ -280,6 +281,7 @@ export function height(g, x, z) {
 // Interpolate the same two triangles as the Nexus terrain mesh. Sampling the
 // continuous analytic height alone leaves roots airborne on sharp ridges.
 export function groundContact(g, x, z) {
+  if (g.surfaceAt) return g.surfaceAt(x, z);
   const n = g.segments,
     u = ((x + 17) * n) / 34,
     v = ((z + 14.5) * n) / 29,

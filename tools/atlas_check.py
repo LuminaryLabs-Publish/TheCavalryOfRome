@@ -23,12 +23,13 @@ class Quiet(SimpleHTTPRequestHandler):
 
 BOOT = """async () => {
  const {openGame}=await import('./imperium/campaign.mjs');
+ const {placementOp}=await import('./imperium/valley-space.mjs');
  const {artOps}=await import('./imperium/atelier.mjs');
  const {createVista}=await import('./imperium/vista.mjs');
  const docs={};
- for(const id of ['theater','field','scenery','atelier','effects','landscape','routes','aftermath','settlement','maneuver','siege','frontier','roam','range'])
+ for(const id of ['theater','field','scenery','atelier','effects','landscape','routes','aftermath','settlement','maneuver','siege','frontier','roam','range','valley'])
    docs[id]=await (await fetch('./imperium/'+id+'.nexus')).json();
- const engine=await openGame({...docs,operations:artOps});
+ const engine=await openGame({...docs,operations:[...artOps,placementOp]});
  const view=await createVista(engine,docs,document.querySelector('#view'),
     ()=>{}, {motion:false,detail:false,fast:true},{play(){}});
  window.prepare=async state=>{
@@ -72,9 +73,10 @@ def main():
     errors = []
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
         base = Path(tmp)
-        for path in ["imperium", "vendor", "multiplayer", "tactical"]:
+        for path in ["src", "imperium", "vendor", "multiplayer", "tactical"]:
             (base / path).symlink_to(root / "cavalry-of-rome" / path, target_is_directory=True)
         (base / "index.html").write_text(
+            '<script type="importmap">{"imports":{"three":"./vendor/graphics.mjs"}}</script>'
             '<link rel="stylesheet" href="imperium/style.css">'
             '<link rel="stylesheet" href="imperium/ride.css">'
             '<div id="view" style="position:fixed;inset:0"><div class="markers"></div></div>')

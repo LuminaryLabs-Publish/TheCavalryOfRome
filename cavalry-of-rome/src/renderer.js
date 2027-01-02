@@ -5,7 +5,7 @@ const WORLD_SIZE = 18000;
 const TERRAIN_SEGMENTS = 520;
 const THEATER_SCALE = 2.55;
 const REGIONAL_OBJECT_SCALE = 0.34;
-const CLOCK = new THREE.Clock();
+
 
 const LANE_POSITIONS = {
   left: new THREE.Vector3(-310, 18, -430),
@@ -3287,20 +3287,8 @@ async function createGpuRenderer(canvas) {
   return renderer;
 }
 
-export async function createRenderer(canvas) {
-  const renderer = await createGpuRenderer(canvas);
-  const rendererLabel = renderer.rendererLabel ?? "WebGL2";
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, 1, 1, 22000);
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  const hud = createHud();
-  const controls = createCameraControls(camera, canvas);
-  let lastSnapshot = null;
-  let selectedRegionId = null;
-  let encounterZoom = 1;
-  let lastEncounterZoomKey = "";
-
+// Both entry points run the full survey in the original order and units.
+export function buildLandscape(scene) {
   scene.fog = new THREE.FogExp2("#9ba99d", 0.00017);
   const sky = createSkyDome();
   const terrain = createTerrain();
@@ -3362,7 +3350,8 @@ export async function createRenderer(canvas) {
   scene.add(roads);
   scene.add(travelPaths);
   scene.add(regionSelection);
-  scene.add(createRegionalBorders());
+  const borders = createRegionalBorders();
+  scene.add(borders);
   scene.add(regionalStrongholds);
   scene.add(villageClusters);
   scene.add(farmsteads);
@@ -3386,6 +3375,39 @@ export async function createRenderer(canvas) {
   sun.shadow.camera.bottom = -7600;
   scene.add(sun);
   scene.add(new THREE.HemisphereLight("#9bb7c7", "#2f3b29", 1.65));
+
+  return {
+    sky, terrain, water, mist, highMist, endpointFog, battleMarkers, regionSelection, regionalStrongholds, provinceForceMarkers, encounterLayer, roads, travelPaths, villageClusters, farmsteads, primeLandmarks, environmentDressing, treeLines, rockOutcrops, sun, borders,
+    regions: REGIONS, scale: THEATER_SCALE, size: WORLD_SIZE,
+    paths: [...Object.values(ROAD_PATHS), ...COBBLED_PATHS, ...DIRT_PATHS],
+    highlight: id => updateRegionSelection(regionSelection, id),
+    animateWorld(camera, elapsed, delta) {
+      updateSkyDome(sky, camera);
+      updateTerrain(terrain, elapsed);
+      updateWater(water, elapsed);
+      updateMist(mist, camera, elapsed, delta);
+      updateMist(highMist, camera, elapsed * 0.6, delta * 0.6);
+    }
+  };
+}
+
+export async function createRenderer(canvas) {
+  const CLOCK = new THREE.Clock();
+  const renderer = await createGpuRenderer(canvas);
+  const rendererLabel = renderer.rendererLabel ?? "WebGL2";
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, 1, 1, 22000);
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  const hud = createHud();
+  const controls = createCameraControls(camera, canvas);
+  let lastSnapshot = null;
+  let selectedRegionId = null;
+  let encounterZoom = 1;
+  let lastEncounterZoomKey = "";
+
+  const { sky, terrain, water, mist, highMist, endpointFog, battleMarkers,
+    regionSelection, regionalStrongholds, provinceForceMarkers, encounterLayer } = buildLandscape(scene);
 
   function resize() {
     const width = Math.max(640, Math.floor(globalThis.innerWidth || canvas.clientWidth || 960));

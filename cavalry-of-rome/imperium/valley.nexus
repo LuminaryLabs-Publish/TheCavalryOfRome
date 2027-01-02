@@ -1,0 +1,39 @@
+{
+  "id": "rome.valley",
+  "version": "1",
+  "inputs": {
+    "anchors": "object"
+  },
+  "steps": [
+    {
+      "id": "place",
+      "use": "rome.sites",
+      "version": "1",
+      "bind": {
+        "anchors": "input.anchors",
+        "spec": {
+          "value": {
+            "span": 18000,
+            "unit": 58,
+            "revision": 3,
+            "first": [
+              620,
+              2100,
+              4700
+            ],
+            "fov": 60,
+            "siteScale": 0.46,
+            "margin": 11.6,
+            "reach": 9.9
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "plan": "object"
+  },
+  "publish": {
+    "plan": "place.plan"
+  }
+}

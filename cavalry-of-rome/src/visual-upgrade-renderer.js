@@ -279,7 +279,7 @@ function addCorrectedBridges(scene) {
   scene.add(group);
   scene.userData.worldEncounterReplaceables?.push(group);
 }
-function applyVisualUpgrades(scene, renderer) {
+export function applyVisualUpgrades(scene, renderer) {
   if (scene.userData.visualUpgradeAppliedTempleRoadPass) return;
   removeOldTerraceMeshes(scene);
   tuneFogAndLighting(scene, renderer.renderer ?? renderer);

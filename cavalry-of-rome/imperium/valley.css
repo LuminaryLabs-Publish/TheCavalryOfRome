@@ -1,0 +1,116 @@
+.camera button[data-ui="atlas"] {
+  font:
+    600 13px Georgia,
+    serif;
+  letter-spacing: 0.02em;
+  padding-inline: 0;
+}
+.engaged .camera [data-ui="atlas"],
+.markers button[hidden] {
+  display: none;
+}
+#view.opening-valley::after {
+  content: "Surveying the valley…";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  z-index: 8;
+  background: linear-gradient(#1d292c99, #101f24ee);
+  color: #ffe4ac;
+  font:
+    italic 23px Georgia,
+    serif;
+  letter-spacing: 0.02em;
+}
+body:has(.opening-valley) main {
+  pointer-events: none;
+}
+#sheet[data-kind="atlas"] {
+  width: min(790px, 96vw);
+}
+.survey-chart {
+  height: clamp(190px, 41vh, 450px);
+  position: relative;
+  border: 1px solid #bc975b;
+  background:
+    var(--cloth), radial-gradient(ellipse at 55% 45%, #ebd6aa, #b49e73);
+}
+.survey-chart .parchment {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.survey-chart .place {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid #ead7b3;
+  background: #273f4e;
+  color: white;
+}
+.survey-chart .Roman {
+  background: #81271e;
+}
+.survey-chart .Open {
+  background: #a9802c;
+}
+.survey-chart .selected,
+.survey-stops .selected {
+  outline: 2px solid #e8b960;
+}
+.survey-stops {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 5px;
+  margin-top: 12px;
+}
+.survey-stops button {
+  padding: 6px;
+  display: flex;
+  gap: 5px;
+  font-size: 13px;
+}
+.survey-stops small {
+  margin-left: auto;
+  font-size: 10px;
+}
+@media (max-width: 650px), (max-height: 600px) {
+  .camera button {
+    width: 35px;
+    height: 34px;
+    min-height: 0;
+    padding: 0;
+  }
+  .camera {
+    gap: 2px;
+    bottom: 8px;
+  }
+  .survey-stops {
+    grid-template-columns: 1fr 1fr;
+  }
+  .survey-stops small {
+    display: none;
+  }
+}
+@media (max-height: 440px) {
+  .camera {
+    grid-template-columns: repeat(2, 36px);
+  }
+}
+
+/* Keep transient orders clear of the six navigation controls. */
+@media (max-width: 790px), (max-height: 550px) {
+  #view:not(.flat) #notice {
+    bottom: 51px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 30px);
+  }
+}

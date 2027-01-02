@@ -1,21 +1,16 @@
+import { nearDetail } from "./valley-stream.mjs";
+import { migratePose, toWorld } from "./valley-space.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { populate } from "./battalions.mjs";
 import { meadow } from "./meadow.mjs";
 import { climates } from "./atelier.mjs";
-import {
-  streamDistricts,
-  crossings,
-  waterAt,
-  rideSlot,
-  startAt,
-  ground,
-} from "./riding.mjs";
+import { crossings, rideSlot, startAt } from "./riding.mjs";
 import { route, mapFor } from "./war.mjs";
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const radians = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const spacing = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-function tileGeometry(data, patch) {
+export function tileGeometry(data, patch) {
   const { frames, home } = patch;
   const palette = Object.fromEntries(
     Object.entries(climates).map(([id, colors]) => [
@@ -145,24 +140,31 @@ export async function createRide({
   exit,
   relocate,
   carry,
+  shared,
 }) {
-  const world = await game.ridingGround(),
+  const { land, region: world, camera: view } = shared,
     cfg = world.profile;
   const origin =
     world.sites.find((s) => s.i === state.target) || world.sites[0];
   const slot = rideSlot(state),
     p = startAt(origin);
-  const stream = streamDistricts(game, world),
+  if (!world.home) [p.x, p.z] = toWorld(origin, 0, 5.5);
+  const stream = land.stream,
     gates = crossings(world, map);
   const settled = !!state.frontier?.outcome;
   const routes = world.sites.map((s) => route(state, s.i));
   let course = origin,
     heading = Math.PI - p.yaw;
   try {
-    const data = relocate ? null : JSON.parse(storage?.getItem(slot));
+    const raw = relocate ? null : JSON.parse(storage?.getItem(slot));
+    const data = migratePose(raw, world);
+    if (data !== raw && !storage?.getItem(slot + ".v2"))
+      storage?.setItem(slot + ".v2", JSON.stringify(raw));
     if (
       data?.key === world.key &&
       data.revision === cfg.revision &&
+      (world.home ||
+        Math.max(Math.abs(data.x), Math.abs(data.z)) <= land.limit) &&
       ["x", "z", "yaw", "distance", "pitch", "travel"].every(
         (k) => Number.isFinite(data[k]) && Math.abs(data[k]) < 1e8,
       )
@@ -197,42 +199,15 @@ export async function createRide({
     stale = true,
     loading = false,
     rebuilt = 0;
-  const scene = new T.Scene(),
-    view = new T.PerspectiveCamera(49, 1, 0.046, 65);
-  scene.fog = new T.Fog(rig.fogTint, 10, 30);
-  scene.background = new T.Color(rig.fogTint);
-  const sky = new T.HemisphereLight(),
-    sun = new T.DirectionalLight(),
-    rim = new T.DirectionalLight();
-  scene.add(sun, sky, rim, sun.target);
-  for (const l of rig.lights) {
-    const light = { sky, sun, rim }[l.id];
-    light.color.set(l.color);
-    light.intensity = l.intensity;
-    if (l.position) light.position.set(...l.position);
-    if (l.metadata.ground) light.groundColor.set(l.metadata.ground);
-  }
-  const day = sun.position.clone().normalize().multiplyScalar(22);
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, {
-    left: -14,
-    right: 14,
-    top: 14,
-    bottom: -14,
-    near: 1,
-    far: 55,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.set(1536, 1536);
-  sun.shadow.bias = -0.0005;
-  sun.shadow.normalBias = 0.017;
-  sun.shadow.autoUpdate = false;
+  const scene = new T.Group(),
+    sun = land.sun;
+  land.scene.add(scene);
+  const load = world.home ? land.load : nearDetail(land, world, state);
   const pages = new Map(),
-    terrain = new T.Group(),
     props = new T.Group(),
     company = new T.Group();
-  scene.add(terrain, props, company);
-  const soil = surface(rig.materials.soil, { vertexColors: true });
+  scene.add(props, company);
+
   const pen = T.uniform(0.95);
   const part = (group, values, hero = false) =>
     populate(group, models, values, surface, rig, {
@@ -244,10 +219,7 @@ export async function createRide({
     });
   const ix = (v) => Math.floor(v / cfg.size),
     at = (x, z) => pages.get(pageKey(ix(x), ix(z)));
-  const height = (x, z) => {
-    const tile = at(x, z);
-    return tile ? ground(tile.mesh, x, z) : null;
-  };
+  const height = land.height;
   // Apply the same sight line to paint and hulls. Keep each full shadow caster,
   // even when a crown between the lens and the saddle would hide the rider.
   const eye = T.uniform(new T.Vector3()),
@@ -285,8 +257,7 @@ export async function createRide({
     pending.sort((a, b) => a.rank - b.rank);
     for (const [k, t] of pages)
       if (!desired.has(k)) {
-        terrain.remove(t.node);
-        t.node.geometry.dispose();
+        land.release?.(t);
         pages.delete(k);
       }
   }
@@ -295,14 +266,12 @@ export async function createRide({
     loading = pending[0].k;
     try {
       const { tx, tz, k } = pending.shift();
-      const patch = await stream.prepare(tx, tz);
-      const { mesh, places } = await game.rangeTile(patch);
-      if (!open || !desired.has(k)) return;
-      const node = new T.Mesh(tileGeometry(mesh, patch), soil);
-      node.position.set(mesh.x, 0, mesh.z);
-      node.receiveShadow = true;
-      terrain.add(node);
-      pages.set(k, { node, mesh, places });
+      const tile = await load(tx, tz);
+      if (!open || !desired.has(k)) {
+        land.release?.(tile);
+        return;
+      }
+      pages.set(k, tile);
       rebuilt++;
       stale = true;
       if (!pending.length) plant();
@@ -422,7 +391,7 @@ export async function createRide({
     while (pending.length) await fill();
   } catch (err) {
     clear(scene);
-    soil.dispose();
+    scene.removeFromParent();
     throw err;
   }
   const unit = {
@@ -478,7 +447,7 @@ export async function createRide({
   }
   const ui = document.createElement("div");
   ui.id = "road-view";
-  ui.innerHTML = `<div class="ride-bar"><button data-return>‹ Map</button><button data-bearing title="Turn toward the waypoint"><span>↑</span><b></b><small></small></button><button data-chart aria-expanded="false" aria-controls="ride-chart">Atlas</button></div>
+  ui.innerHTML = `<div class="ride-bar"><button data-return>‹ Overlook</button><button data-bearing title="Turn toward the waypoint"><span>↑</span><b></b><small></small></button><button data-chart aria-expanded="false" aria-controls="ride-chart">Atlas</button></div>
  <section id="ride-chart" aria-label="Choose a riding destination" hidden>
    <div><strong>Set a bearing</strong><button data-hide>Close</button></div>
    <p>Follow the arrow on horseback. Only the active campaign can issue orders.</p>
@@ -652,12 +621,10 @@ export async function createRide({
         pin(atlas, world.sites[0], "Return to " + world.frame.name);
     } else {
       cfg.frames.forEach(([u, v], chapter) => {
-        const region = mapFor(chapter),
-          camp = region.sites[0];
+        const region = mapFor(chapter);
         const destination = {
+          ...land.regions[chapter].sites[0],
           name: region.region,
-          x: u * 176 + (camp.x * 385) / 58,
-          z: v * 128 + (camp.z * 385) / 58,
         };
         const marker = pin(
           atlas,
@@ -778,13 +745,7 @@ export async function createRide({
   function blocked(x, z) {
     const b = at(x, z);
     if (!b) return true;
-    const region = stream.here(x, z);
-    if (
-      region &&
-      waterAt(region.sites, x, z) &&
-      !waterAt(region.sites, p.x, p.z)
-    )
-      return true;
+    if (land.blocked(x, z) && !land.blocked(p.x, p.z)) return true;
     for (let j = -1; j <= 1; j++)
       for (let i = -1; i <= 1; i++) {
         const t = pages.get(pageKey(ix(x) + i, ix(z) + j));
@@ -898,14 +859,9 @@ export async function createRide({
     );
     eye.value.copy(view.position);
     focus.value.set(p.x, y + 0.87, p.z);
-    sun.target.position.set(p.x, y, p.z);
-    sun.position.copy(sun.target.position).add(day);
-    if (moved || sun.shadow.needsUpdate || settings.motion) {
-      sun.shadow.needsUpdate = true;
-      renderer.shadowMap.needsUpdate = true;
-    }
+    if (moved) sun.shadow.needsUpdate = true;
     orders();
-    renderer.render(scene, view);
+    stale = shared.draw(now, focus.value);
     return true;
   }
   orders();
@@ -941,7 +897,8 @@ export async function createRide({
       events.abort();
       ui.remove();
       contact.dispose();
-      sun.shadow.dispose();
+      for (const tile of pages.values()) land.release?.(tile);
+      scene.removeFromParent();
       clear(scene);
     },
   };

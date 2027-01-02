@@ -146,7 +146,7 @@ function clearLooseProps(scene, lakes) {
   return moved;
 }
 
-function applyPropClearance(scene) {
+export function applyPropClearance(scene) {
   if (scene.userData.propWaterClearanceApplied) return;
   const waterSystem = findWaterSystem(scene);
   const lakes = waterSystem?.userData?.lakeDefinitions ?? [];

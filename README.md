@@ -1,18 +1,18 @@
 # The Cavalry of Rome
 
-Command a Roman cavalry wing across a branching campaign. Win ground on a strategic map and fight for it in turn-based hex encounters.
+Command a Roman cavalry wing across the original 18 × 18 km valley. Scout a ridge on horseback, march to a settlement and fight a turn-based battle on the ground you just crossed.
 
-![A charge preview on the road to Tibur](review/command/webgpu-advance.jpg)
+![The Sabine Road from the valley overlook](review/valley/overlook.jpg)
 
 [Play on GitHub Pages](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Blender source](art/Miniatures.blend) · [Model gallery](review/sculpt/gallery.jpg) · [Tree study](review/sculpt/trees.png) · [Close view of the Sabine Road](review/sculpt/sabine-close.jpg)
 
-On the 3D map, select **Ride** or press **R** to scout on horseback. Start at Tibur, follow the road into another theater or turn off the road and explore. **Atlas** sets a bearing. Ride with WASD, the arrows or the touch stick. Drag to look around. Press **Shift** to gallop and **Escape** to return to command. Scouting costs no supplies. **Engage** at an open flag starts a turn-based battle.
+From the overlook, select **Ride** or press **R** to scout on horseback. Start at Tibur, follow the road into another theater or turn off the road and explore. **Atlas** sets a bearing. Ride with WASD, the arrows or the touch stick. Drag to look around. Press **Shift** to gallop and **Escape** to return to command. Scouting costs no supplies. **Engage** at an open flag starts a turn-based battle.
 
 Open Tibur’s gold flag to see the slope, road and obstacles before you commit. In **Camp → Provinces** you can escort the grain trade, repair roads and negotiate passage. At a capital, open its flag to choose siege terms.
 
 Select **Endless frontier** to start an independent expedition. A completed Roman campaign can send its four most experienced surviving formations into a new war. Settle by treaty or conquest, follow a border road, return to towns that remember you, or retire. Export the expedition from its save menu. The Roman campaign keeps its own slot.
 
-[World systems and validation](WORLD.md) · [Tibur](review/world/tibur.jpg) · [Frontier](review/world/front-start.jpg) · [Treaty](review/world/front-treaty.jpg)
+[Part 1 controls and validation](PART1.md) · [Earlier world builds](WORLD.md) · [Tibur](review/world/tibur.jpg) · [Frontier](review/world/front-start.jpg) · [Treaty](review/world/front-treaty.jpg)
 
 Before your first march, open the [War council](review/command/webgpu-council.jpg). Guard the grain carts to regain supply after a victory with a surviving legion, or race ahead for extra Command in Wedge battles. The first march locks your choice for that theater. You can also march without a standing order.
 

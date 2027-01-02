@@ -523,21 +523,26 @@ function flattenMajorGroundedStructures(scene) {
   if (padGroup.children.length > 0) scene.add(padGroup);
 }
 
+export function prepareWater(scene) {
+  const waterSystem = findWaterSystem(scene);
+
+  removeSceneSunDisc(scene);
+  stabilizeWaterSystem(waterSystem);
+  sinkPathVerticesInsideLakes(scene);
+  flattenMajorGroundedStructures(scene);
+  scene.add(createRiverBridges());
+  scene.add(createDynamicEndpointCover());
+  scene.userData.waterSafetyVersion = "river-end-basin-lakes-pass-4";
+
+  return () => clampWaterBeforeRender(waterSystem);
+}
+
 export async function createRenderer(canvas) {
   const base = await createBaseRenderer(canvas);
-  const waterSystem = findWaterSystem(base.scene);
-
-  removeSceneSunDisc(base.scene);
-  stabilizeWaterSystem(waterSystem);
-  sinkPathVerticesInsideLakes(base.scene);
-  flattenMajorGroundedStructures(base.scene);
-  base.scene.add(createRiverBridges());
-  base.scene.add(createDynamicEndpointCover());
-  base.scene.userData.waterSafetyVersion = "river-end-basin-lakes-pass-4";
-
+  const settle = prepareWater(base.scene);
   const originalRender = base.renderer.render.bind(base.renderer);
   base.renderer.render = (scene, camera) => {
-    clampWaterBeforeRender(waterSystem);
+    settle();
     return originalRender(scene, camera);
   };
 

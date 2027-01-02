@@ -323,7 +323,7 @@ function baseHeight(p, x, z) {
   }
   return common();
 }
-function footpath(roads, x, z) {
+export function footpath(roads, x, z) {
   let d = 1e4;
   for (const { a, b, u, v, inv, width } of roads) {
     const dx = x - a,
@@ -412,7 +412,7 @@ export function ground(mesh, x, z) {
     ? h[k] * (1 - a - b) + h[k + 1] * a + h[k + n + 1] * b
     : h[k + n + 2] * (a + b - 1) + h[k + 1] * (1 - b) + h[k + n + 1] * (1 - a);
 }
-function wayside({ patch: p, mesh }) {
+export function wayside({ patch: p, mesh }) {
   const places = [],
     size = p.profile.size;
   const inside = (x, z) =>

@@ -723,7 +723,7 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
       },
       async ridingGround(region=null){
         const s=current;
-        check(riding && terrain && roads && rangeTiles && (s.phase==="map"||s.frontier?.outcome)&&!s.frontier?.retired,"No roads available");
+        check(riding && terrain && roads && rangeTiles && (region!==null || ((s.phase==="map"||s.frontier?.outcome)&&!s.frontier?.retired)),"No roads available");
         let map=world,f=s.frontier;
         if(region!==null){
           if(f){

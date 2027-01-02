@@ -1,4 +1,9 @@
 export {
+  MathUtils,
+  DodecahedronGeometry,
+  NormalBlending,
+  Line,
+  ShaderMaterial,
   LinearFilter,
   LinearMipmapLinearFilter,
   DataTexture,
@@ -65,6 +70,9 @@ export {
   QuaternionKeyframeTrack,
 } from "three/webgpu";
 export {
+  cameraPosition,
+  normalGeometry,
+  sRGBTransferEOTF,
   modelViewProjection,
   normalLocal,
   normalView,

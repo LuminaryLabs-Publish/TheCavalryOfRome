@@ -1,5 +1,5 @@
 import { createRide } from "./ride-view.mjs";
-import {provinceTraffic} from "./settlement-view.mjs";
+import { valleyView } from "./valley-view.mjs";
 import { meadow } from "./meadow.mjs";
 import { bearings } from "./bearings.mjs";
 import { inlay, watercourse, soundings } from "./fresco.mjs";
@@ -238,67 +238,106 @@ export async function createVista(
     last = 0,
     w = 1,
     h = 1,
-    rider, traffic, lastBattle;
-  const offset=(x,z)=>g?.chart.land?groundContact(g,x,z)-.058:0;
-  const burstOnGround = (name,x,y,z,at,voice,to) => {
-    const y0=offset(x,z);
-    particles.burst(name,x,y+y0,z,at,voice,to && [to[0],to[1],offset(to[0],to[1])-y0]);
+    rider,
+    traffic,
+    lastBattle;
+  const valley = valleyView(engine, docs, renderer, settings, surface, clear);
+  let building = false,
+    terrainMode = false,
+    marching = false;
+  let priorPhase;
+  const held = new Set(),
+    convoys = new T.Group();
+  const offset = (x, z) => (g?.chart.land ? groundContact(g, x, z) - 0.058 : 0);
+  const burstOnGround = (name, x, y, z, at, voice, to) => {
+    const y0 = offset(x, z);
+    particles.burst(
+      name,
+      x,
+      y + y0,
+      z,
+      at,
+      voice,
+      to && [to[0], to[1], offset(to[0], to[1]) - y0],
+    );
   };
-  const preview = bearings(actors, () => {
-    dirty = true;
-  },offset);
+  const preview = bearings(
+    actors,
+    () => {
+      dirty = true;
+    },
+    offset,
+  );
   const labels = holder.querySelector(".markers");
   const position = (x, y, z) => {
-    const v = V(x, y, z).project(view);
+    const v = terrainMode ? valley.position(x, y, z) : V(x, y, z).project(view);
+    if (v.z > 1 || v.z < -1) return [-2000, -2000];
     return [(v.x + 1) * w * 0.5, (1 - v.y) * h * 0.5];
   };
   function redraw() {
     w = holder.clientWidth;
     h = holder.clientHeight;
     if (!w || !h) return;
-    const aspect = w / h,
-      span =
-        (battle
-          ? Math.max(17.35, aspect * 12.8)
-          : Math.max(19.7, aspect * 10.65)) / zoom;
-    basis = span / w;
-    const ease =
-      !battle && settings.motion && !atTitle
-        ? Math.max(0, 1 - (performance.now() - startTime) / 1250) ** 3
-        : 0;
-    // Keep the overview top-down. At inspection distances the horizon
-    // opens gradually, with a vertical correction to keep the subject framed.
-    const t = clamp((zoom - 1.62) / 1.65, 0, 1);
-    const tilt = t * t * (3 - 2 * t);
-    const y = (battle ? 23 - 13.8 * tilt : 16 - 7.38 * tilt) - ease * 7.3;
-    const eye = 0.34 + 0.38 * tilt;
-    tiltScale = Math.hypot(13, y - eye) / (y - eye);
-    pen.value = clamp(
-      (0.86 + (zoom - 1) * 0.49) * renderer.getPixelRatio(),
-      0.61,
-      2.12,
-    );
-    filmPen.value = Math.min(2.3, 1.45 * renderer.getPixelRatio());
-    const limitX = Math.max(tilt * 7.4, (battle ? 8.8 : 9.8) - span * 0.5);
-    const limitZ = Math.max(
-      tilt * 6.1,
-      (battle ? 7.6 : 6.6) - (span / aspect) * 0.55,
-    );
-    pan = [clamp(pan[0], -limitX, limitX), clamp(pan[1], -limitZ, limitZ)];
-    view.position.set(pan[0] + ease * 3, y, pan[1] + 13);
-    view.lookAt(pan[0], eye, pan[1]);
-    Object.assign(view, {
-      left: -span / 2,
-      right: span / 2,
-      top: span / aspect / 2,
-      bottom: -span / aspect / 2,
-    });
-    view.updateProjectionMatrix();
-    view.updateMatrixWorld();
-    const fitted =
-      !battle && !atTitle && !finale && zoom <= 1.01 && markers.length;
+    if (terrainMode && valley.active) {
+      basis = valley.updateCamera(w, h, performance.now());
+      valley.table.updateMatrixWorld();
+      zoom = valley.zoom;
+      tiltScale = 1 / Math.sin(valley.pitch);
+      pen.value = clamp(
+        (battle?.land ? 1.02 : 0.72) *
+          renderer.getPixelRatio() *
+          Math.sqrt(zoom),
+        0.6,
+        2.08,
+      );
+    } else {
+      const aspect = w / h,
+        span =
+          (battle
+            ? Math.max(17.35, aspect * 12.8)
+            : Math.max(19.7, aspect * 10.65)) / zoom;
+      basis = span / w;
+      const ease =
+        !battle && settings.motion && !atTitle
+          ? Math.max(0, 1 - (performance.now() - startTime) / 1250) ** 3
+          : 0;
+      // Keep the overview top-down. At inspection distances the horizon
+      // opens gradually, with a vertical correction to keep the subject framed.
+      const t = clamp((zoom - 1.62) / 1.65, 0, 1);
+      const tilt = t * t * (3 - 2 * t);
+      const y = (battle ? 23 - 13.8 * tilt : 16 - 7.38 * tilt) - ease * 7.3;
+      const eye = 0.34 + 0.38 * tilt;
+      tiltScale = Math.hypot(13, y - eye) / (y - eye);
+      pen.value = clamp(
+        (0.86 + (zoom - 1) * 0.49) * renderer.getPixelRatio(),
+        0.61,
+        2.12,
+      );
+      filmPen.value = Math.min(2.3, 1.45 * renderer.getPixelRatio());
+      const limitX = Math.max(tilt * 7.4, (battle ? 8.8 : 9.8) - span * 0.5);
+      const limitZ = Math.max(
+        tilt * 6.1,
+        (battle ? 7.6 : 6.6) - (span / aspect) * 0.55,
+      );
+      pan = [clamp(pan[0], -limitX, limitX), clamp(pan[1], -limitZ, limitZ)];
+      view.position.set(pan[0] + ease * 3, y, pan[1] + 13);
+      view.lookAt(pan[0], eye, pan[1]);
+      Object.assign(view, {
+        left: -span / 2,
+        right: span / 2,
+        top: span / aspect / 2,
+        bottom: -span / aspect / 2,
+      });
+      view.updateProjectionMatrix();
+      view.updateMatrixWorld();
+    }
+    const fitted = terrainMode && !battle && markers.length;
+    const visible = [];
     const sizes = markers.map((m) => {
       const [x, y] = position(...m.at);
+      const off = x < 0 || x > w || y < 0 || y > h;
+      m.node.hidden = off;
+      if (!off) visible.push(m);
       return {
         x,
         y,
@@ -320,7 +359,9 @@ export async function createVista(
           };
         },
       );
-      places = arrange(sizes, w, h, reserved);
+      const visibleSizes = sizes.filter((v, i) => !markers[i].node.hidden);
+      const coords = arrange(visibleSizes, w, h, reserved);
+      places = markers.map((m) => coords[visible.indexOf(m)]);
     }
     for (const [i, m] of markers.entries()) {
       const [x, y] = places?.[i] ?? [sizes[i].x, sizes[i].y];
@@ -399,6 +440,12 @@ export async function createVista(
     sun.shadow.needsUpdate = true;
   }
   function focus(x, z, mag = zoom) {
+    if (terrainMode) {
+      pan = [x, z];
+      valley.focus(x, z, mag);
+      redraw();
+      return;
+    }
     startTime = -9999;
     zoom = clamp(mag, 0.91, 3.38);
     pan = [x, z];
@@ -412,7 +459,20 @@ export async function createVista(
     node.title = title;
     node.setAttribute("aria-label", title);
     node.dataset.pick = cmd;
-    node.onclick = () => select(cmd);
+    node.onclick = () => {
+      if (terrainMode && !battle) valley.select(Number(cmd), true);
+      select(cmd);
+    };
+    if (terrainMode && !battle) {
+      node.onpointerenter = () => {
+        valley.hover(Number(cmd));
+        dirty = true;
+      };
+      node.onpointerleave = () => {
+        valley.hover(null);
+        dirty = true;
+      };
+    }
     node.onfocus = () => {
       const [x, y] = position(...at);
       if (x < 25 || x > w - 25 || y < 25 || y > h - 25) focus(at[0], at[2]);
@@ -445,8 +505,8 @@ export async function createVista(
     );
     weather.add(wind);
   }
-  async function build(target,s) {
-    clear(ground);
+  async function build(target, s) {
+    if (!terrainMode) clear(ground);
     if (modelClimate !== map.biome) {
       const { objects } = await atelier.run({ climate: map });
       engine.n.object.loadSnapshot({ objects });
@@ -456,11 +516,41 @@ export async function createVista(
     const res = await layout.run({
       request: {
         map,
-        battle: battle ? { features: battle.features, target, ...(battle.land?{land:battle.land}:{}) } : null,
+        battle: battle
+          ? {
+              features: battle.features,
+              target,
+              ...(battle.land ? { land: battle.land } : {}),
+            }
+          : null,
       },
     });
     g = res.ground;
     rig = res.rig;
+    if (terrainMode) {
+      clear(convoys);
+      const result = await valley.mount(
+        s,
+        map,
+        battle,
+        res,
+        { ground: convoys, surface, rig, pen, particles },
+        w / h,
+      );
+      map = result.map;
+      scenery = result.scenery;
+      traffic = result.traffic;
+      valley.table.add(convoys, actors, weather, fx, formations, villages);
+      particles.reset(scenery);
+      adjustTerrain();
+      weatherLayer();
+      if (!battle) {
+        const site = valley.region.sites[target] ?? valley.region.sites[1];
+        weather.position.set(site.x, site.base, site.z);
+      } else weather.position.set(0, 0, 0);
+      return;
+    }
+    scene.add(actors, weather, fx, formations, villages);
     scenery = res.placements.map((a) =>
       a.model === "city"
         ? { ...a, variant: (map.id + (a.x < 0 ? 0 : 1)) % 4 }
@@ -518,7 +608,7 @@ export async function createVista(
         }
       }
     }
-    traffic=!battle && provinceTraffic(s,map,scenery,g,{ground,surface,rig,pen,particles});
+    traffic = null;
     adjustTerrain();
     weatherLayer();
   }
@@ -559,7 +649,7 @@ export async function createVista(
   );
   const transform = new T.Matrix4();
   function stamp(mesh, x, y, z, r, color) {
-    if (g.chart.land) y+=groundContact(g,x,z)-0.058;
+    if (g.chart.land) y += groundContact(g, x, z) - 0.058;
     transform.makeScale(r, r, r).setPosition(x, y, z);
     mesh.setMatrixAt(mesh.count, transform);
     if (mesh.instanceColor) mesh.setColorAt(mesh.count, C(color));
@@ -573,72 +663,143 @@ export async function createVista(
   // Follow the actual adjacent road before descending to the tactical grid.
   // The order is already saved. Skipping this shot cannot spend a second day.
   async function march(state) {
-    if(!settings.motion || settings.fast || document.hidden || battle || !g || !models) return;
-    const target=map.sites[state.target];
-    const source=state.held.slice().reverse().find(i=>target.links.includes(i));
-    const edge=map.edges.findIndex(e=>e.includes(target.i)&&e.includes(source));
-    if(edge<0)return;
-    const path=g.chart.routes[edge].slice();
-    if(map.edges[edge][0]!==source)path.reverse();
-    const ride=path.slice(3,-3);
+    if (
+      !settings.motion ||
+      settings.fast ||
+      document.hidden ||
+      battle ||
+      !g ||
+      !models
+    )
+      return;
+    const target = map.sites[state.target];
+    const source = state.held
+      .slice()
+      .reverse()
+      .find((i) => target.links.includes(i));
+    const edge = map.edges.findIndex(
+      (e) => e.includes(target.i) && e.includes(source),
+    );
+    if (edge < 0) return;
+    const path = g.chart.routes[edge].slice();
+    if (map.edges[edge][0] !== source) path.reverse();
+    const ride = path.length > 9 ? path.slice(3, -3) : path;
 
-    const at=performance.now(), ms=1450, startZoom=zoom, from=pan.slice();
-    const groundAt=(x,z)=>groundContact(g,x,z)+.01;
-    const company=[-1,1,0].map((side,i)=>{
-      const route=ride.map(([x,z])=>[x+side*.095,z+Math.abs(side)*.125]);
-      const [x,z]=route.at(-1);
-      return {key:"road-"+i,model:i===2?"attackerheavy":"attackermedium",scale:i===2?.31:.22,
-        x,z,y:groundAt(x,z),walkHeight:groundAt,yaw:0,tier:1,
-        actions:[{kind:"move",path:route,at:at+i*34,ms:ms-100}]};
-    });
-    const escort=new T.Group();
-    scene.add(escort);
+    const at = performance.now(),
+      ms = clamp(ride.length * 19, 2400, 5500);
+    const groundAt = (x, z) => groundContact(g, x, z) + 0.022;
+    const company = state.roster.flatMap((unit, r) =>
+      [-1, 0, 1].map((side) => {
+        const route = ride.map(([x, z], i) => {
+          const [u, v] = ride[Math.min(ride.length - 1, i + 1)],
+            [a, b] = ride[Math.max(0, i - 1)];
+          const f = (side * 0.105) / (Math.hypot(u - a, v - b) || 1);
+          return [x + (v - b) * f, z - (u - a) * f];
+        });
+        const [x, z] = route.at(-1);
+        return {
+          key: "road-" + r + "/" + side,
+          model: "attacker" + unit.type,
+          scale: 0.23,
+          x,
+          z,
+          y: groundAt(x, z),
+          walkHeight: groundAt,
+          yaw: 0,
+          tier: 1,
+          actions: [
+            {
+              kind: "move",
+              path: route,
+              at: at + r * 78,
+              ms: ms - 100 - state.roster.length * 78,
+            },
+          ],
+        };
+      }),
+    );
+    const escort = new T.Group();
+    valley.scene.add(escort);
+    marching = true;
     let frame, timer, cleanup;
-    const oldOpacity=labels.style.opacity;
-    const oldStart=startTime;
-    startTime=-9999;
+    const oldOpacity = labels.style.opacity;
+    const oldStart = startTime;
+    startTime = -9999;
     try {
-      const riders=populate(escort,models,company,surface,rig,{region:map.id,book,quality:1,pen,hero:true});
-      await new Promise(resolve=>{
-        const skip=()=>{resolve();};
-        const key=e=>{if(e.key==="Escape"||e.key===" "){e.preventDefault();skip();}};
-        const finish=()=>{
+      const riders = populate(escort, models, company, surface, rig, {
+        region: map.id,
+        book,
+        quality: 1,
+        pen,
+        hero: true,
+      });
+      await new Promise((resolve) => {
+        const skip = () => {
+          resolve();
+        };
+        const key = (e) => {
+          if (e.key === "Escape" || e.key === " ") {
+            e.preventDefault();
+            skip();
+          }
+        };
+        const finish = () => {
           cancelAnimationFrame(frame);
           clearTimeout(timer);
-          document.removeEventListener("keydown",key,true);
-          document.removeEventListener("visibilitychange",skip);
-          canvas.removeEventListener("pointerdown",skip);
+          document.removeEventListener("keydown", key, true);
+          document.removeEventListener("visibilitychange", skip);
+          canvas.removeEventListener("pointerdown", skip);
         };
-        cleanup=finish;
-        document.addEventListener("keydown",key,true);
-        document.addEventListener("visibilitychange",skip);
-        canvas.addEventListener("pointerdown",skip);
-        timer=setTimeout(skip,ms+180);
-        const advance=(now)=>{
-          const t=clamp((now-at)/ms,0,1),p=t*t*(3-2*t);
-          const k=p*(ride.length-1),j=Math.min(ride.length-2,Math.floor(k)),f=k-j;
-          const x=ride[j][0]*(1-f)+ride[j+1][0]*f,z=ride[j][1]*(1-f)+ride[j+1][1]*f;
-          const follow=Math.min(1,p*4);
-          pan=[from[0]*(1-follow)+x*follow,from[1]*(1-follow)+z*follow];
-          zoom=startZoom*(1-p)+3.15*p;
-          labels.style.opacity=String(1-Math.min(1,p*3));
+        cleanup = finish;
+        document.addEventListener("keydown", key, true);
+        document.addEventListener("visibilitychange", skip);
+        canvas.addEventListener("pointerdown", skip);
+        timer = setTimeout(skip, ms + 180);
+        const advance = (now) => {
+          const t = clamp((now - at) / ms, 0, 1),
+            p = t * t * (3 - 2 * t);
+          const k = p * (ride.length - 1),
+            j = Math.min(ride.length - 2, Math.floor(k)),
+            f = k - j;
+          const x = ride[j][0] * (1 - f) + ride[j + 1][0] * f,
+            z = ride[j][1] * (1 - f) + ride[j + 1][1] * f;
+          valley.follow(x, z, p);
+          labels.style.opacity = String(1 - Math.min(1, p * 3));
           riders.update(now);
-          sun.shadow.needsUpdate=true;
+          sun.shadow.needsUpdate = true;
           redraw();
-          if(t<1 && settings.motion) frame=requestAnimationFrame(advance);
+          if (t < 1 && settings.motion) frame = requestAnimationFrame(advance);
           else skip();
         };
-        frame=requestAnimationFrame(advance);
+        frame = requestAnimationFrame(advance);
       });
     } finally {
       cleanup?.();
-      startTime=oldStart;
-      labels.style.opacity=oldOpacity;
-      scene.remove(escort);
+      startTime = oldStart;
+      labels.style.opacity = oldOpacity;
+      marching = false;
+      escort.removeFromParent();
       clear(escort);
     }
   }
   async function show(s, world, choices = {}) {
+    if (building) return;
+    building = true;
+    const loading = !atTitle && !valley.active;
+    if (loading) {
+      holder.classList.add("opening-valley");
+      holder.setAttribute("aria-busy", "true");
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    try {
+      await present(s, world, choices);
+    } finally {
+      building = false;
+      holder.classList.remove("opening-valley");
+      holder.removeAttribute("aria-busy");
+    }
+  }
+  async function present(s, world, choices = {}) {
     const events = choices.events ?? [],
       prior = lastBattle;
     map = world;
@@ -677,8 +838,17 @@ export async function createVista(
         );
       }
     }
-    const tag = map.id + "/" + (s.frontier?.war.seed??"story") + "-" +
-      (battle ? s.target : "map" + (s.realm ? JSON.stringify([s.day,s.realm.log,s.held]) : ""));
+    terrainMode = !atTitle && !finale;
+    const tag =
+      (terrainMode ? "valley/" : "film/") +
+      map.id +
+      "/" +
+      (s.frontier?.war.seed ?? "story") +
+      "-" +
+      (battle
+        ? s.target
+        : "map" +
+          (s.realm ? JSON.stringify([s.day, s.realm.log, s.held]) : ""));
     if (tag !== active) {
       active = tag;
       zoom = 1;
@@ -688,10 +858,21 @@ export async function createVista(
       currentFormation = null;
       armyTag = "";
       peakParticles = 0;
-      await build(s.target,s);
+      await build(s.target, s);
       startTime = performance.now();
       resize();
+    } else if (terrainMode && !battle) {
+      map = {
+        ...map,
+        sites: map.sites.map((v, i) => ({
+          ...v,
+          x: valley.region.sites[i].x,
+          z: valley.region.sites[i].z,
+        })),
+      };
+      valley.select(s.target, false, priorPhase === "report");
     }
+    priorPhase = s.phase;
     preview();
     highlights.count = halos.count = romans.count = enemies.count = 0;
     markers = [];
@@ -724,7 +905,13 @@ export async function createVista(
           owned = mode === "Roman",
           chosen = s.target === p.i,
           y = height(g, p.x, p.z);
-        const size = p.i % 10 ? 0.6 : 0.86;
+        const size = terrainMode
+          ? p.i % 10
+            ? 1.22
+            : 1.44
+          : p.i % 10
+            ? 0.6
+            : 0.86;
         const raise = !!(
           prior &&
           s.phase === "report" &&
@@ -751,14 +938,16 @@ export async function createVista(
               : [],
           model: owned ? "rome" : "enemy",
           x: p.x - 0.286,
-          y: y + 0.43,
+          y: terrainMode ? g.surfaceAt(p.x - 0.286, p.z) : y + 0.43,
           z: p.z,
           scale: size,
           yaw: 0.03,
         });
         if (chosen) ring(p.x, y + 0.115, p.z, size * 1.31, 0xffdf67);
         marker(
-          [p.x, y + 0.09, p.z + 0.887],
+          terrainMode
+            ? [p.x, y + size * 1.55, p.z]
+            : [p.x, y + 0.09, p.z + 0.887],
           [
             "place",
             mode,
@@ -775,7 +964,7 @@ export async function createVista(
         const [x, z] = point(c);
         stamp(highlights, x, 0.081, z, 1, c.charge ? 0xffdc7e : 0x9cded9);
         marker(
-          [x, groundContact(g,x,z)+.082, z],
+          [x, groundContact(g, x, z) + 0.082, z],
           "move",
           "◆",
           "Move to " + key(c.q, c.r) + " · " + c.cost + " movement",
@@ -796,7 +985,7 @@ export async function createVista(
           chosen ? 0xffda47 : target ? 0xff5126 : own ? 0xffc37d : 0x72d3ff,
         );
         marker(
-          [x, groundContact(g,x,z)+.077, z + 0.566],
+          [x, groundContact(g, x, z) + 0.077, z + 0.566],
           "squad " +
             u.side +
             (chosen ? " selected" : "") +
@@ -859,8 +1048,10 @@ export async function createVista(
           key: u.id + j,
           model: u.side + u.type,
           x: x + j * 0.252,
-          y: groundContact(g,x,z)+.132,
-          walkHeight: g.chart.land ? (a,b)=>groundContact(g,a,b)+.132 : null,
+          y: groundContact(g, x, z) + 0.132,
+          walkHeight: g.chart.land
+            ? (a, b) => groundContact(g, a, b) + 0.132
+            : null,
           z,
           scale: u.type === "heavy" ? 0.62 : 0.615,
           yaw: u.side === "attacker" ? Math.PI : 0,
@@ -871,18 +1062,33 @@ export async function createVista(
   }
   function animate(now) {
     raf = requestAnimationFrame(animate);
-    if(rider){
-      if(!document.hidden&&rider.frame(now)){
-        const {memory,render}=renderer.info;
-        metrics={geometries:memory.geometries,textures:memory.textures,
-          calls:render.drawCalls,triangles:render.triangles,resolution:[canvas.width,canvas.height]};
+    if (building) return;
+    if (rider) {
+      if (!document.hidden && rider.frame(now)) {
+        const { memory, render } = renderer.info;
+        metrics = {
+          geometries: memory.geometries,
+          textures: memory.textures,
+          calls: render.drawCalls,
+          triangles: render.triangles,
+          resolution: [canvas.width, canvas.height],
+        };
       }
       return;
     }
     if (!active || !rig || document.hidden || !w || !h) return;
     const cinema = atTitle || finale,
       elapsed = now - last;
-    if (!cinema && settings.motion && now - startTime < 1320) redraw();
+    if (!cinema && terrainMode && !marching) {
+      if (held.size && !document.querySelector("dialog[open]")) {
+        const axis = (a, b) => Number(held.has(a)) - Number(held.has(b));
+        const dt = Math.min(0.08, elapsed * 0.001);
+        const speed = basis * h * dt * (held.has("shift") ? 1.1 : 0.55);
+        valley.pan(axis("d", "a") * speed, axis("s", "w") * speed);
+        valley.orbit(axis("q", "e") * dt * 1.45, axis("f", "v") * dt);
+        redraw();
+      } else if (valley.moving) redraw();
+    }
     const playing = settings.motion && now < poseEnd;
     if (
       !dirty &&
@@ -910,22 +1116,20 @@ export async function createVista(
     labels.hidden = cinema;
     if (cinema)
       frameCamera(film, w / h, settings.motion ? now * 0.001 : 0, finale);
-    scene.fog.near = cinema ? 5 : 27;
-    scene.fog.far = cinema
-      ? rig.fog > 0.01
-        ? 32
-        : 45
-      : rig.fog > 0.01
-        ? 48
-        : 65;
+    if (cinema) {
+      scene.fog.near = 5;
+      scene.fog.far = rig.fog > 0.01 ? 32 : 45;
+    }
     // Keep the lightweight path able to recover after sustained good frames.
     // Cull the remote sky and water when the battle basin covers the viewport.
     const closeBattle =
       !cinema && !!battle && w / h > 0.72 && w / h < 1.86 && zoom >= 1;
     if (water) water.visible = !closeBattle;
     if (clouds) clouds.visible = cinema;
-    breeze?.(settings.motion ? now * 0.001 : 0, low || !settings.detail);
-    mist?.(settings.motion ? now : 0, cinema, low || !settings.detail);
+    if (cinema)
+      breeze?.(settings.motion ? now * 0.001 : 0, low || !settings.detail);
+    if (cinema)
+      mist?.(settings.motion ? now : 0, cinema, low || !settings.detail);
     if (settings.motion) {
       if (cinema) guard?.update(now);
       else {
@@ -940,7 +1144,7 @@ export async function createVista(
       if (!low || playing || now - settle > 115) {
         settle = now;
         city?.update(now);
-        if(traffic) traffic(now,low);
+        if (traffic) traffic(now, low);
         particles.update(now, low);
         if (clouds) clouds.rotation.y = Math.sin(now * 0.00012) * 0.14;
         if (wind) {
@@ -955,7 +1159,7 @@ export async function createVista(
           v.needsUpdate = true;
           wind.position.x = Math.sin(now * 0.00061);
         }
-        current?.(now * 0.001);
+        if (cinema) current?.(now * 0.001);
         if (water && !battle) {
           water.position.y = Math.sin(now * 0.0017) * 0.017;
           water.material.userData.flow?.value.set(
@@ -968,7 +1172,8 @@ export async function createVista(
     }
     peakParticles = Math.max(peakParticles, particles.count());
     const submitted = performance.now();
-    renderer.render(scene, cinema ? film : view);
+    if (!cinema && terrainMode) valley.draw(now, low || !settings.detail);
+    else renderer.render(scene, cinema ? film : view);
     metrics = {
       submitMs: +(performance.now() - submitted).toFixed(2),
       geometries: renderer.info.memory.geometries,
@@ -988,56 +1193,135 @@ export async function createVista(
       peakParticles,
       detailTier,
       resolution: [canvas.width, canvas.height],
-      land: battle?.land ? [battle.land.key,Math.min(...battle.land.cells.map(c=>c.h)),Math.max(...battle.land.cells.map(c=>c.h))] : null,
+      land: battle?.land
+        ? [
+            battle.land.key,
+            Math.min(...battle.land.cells.map((c) => c.h)),
+            Math.max(...battle.land.cells.map((c) => c.h)),
+          ]
+        : null,
       screen: cinema ? "film" : battle ? "battle" : "map",
     };
   }
+  const available = () =>
+    terrainMode &&
+    !building &&
+    !marching &&
+    !rider &&
+    !atTitle &&
+    !document.querySelector("dialog[open]");
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+  const pointers = new Map();
+  const span = () => {
+    const [a, b] = [...pointers.values()];
+    return b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
   canvas.addEventListener("pointerdown", (e) => {
-    if(rider)return;
-    drag = [e.clientX, e.clientY, ...pan];
+    if (!available()) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    drag = {
+      x: e.clientX,
+      y: e.clientY,
+      turn: e.button === 2 || e.shiftKey,
+      moved: pointers.size > 1,
+    };
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener("pointermove", (e) => {
-    if (drag)
-      focus(
-        drag[2] - (e.clientX - drag[0]) * basis,
-        drag[3] - (e.clientY - drag[1]) * basis * tiltScale,
-      );
+    if (!available()) return;
+    const p = pointers.get(e.pointerId);
+    if (!drag || !p) {
+      if (!battle && e.pointerType === "mouse") {
+        const i = valley.pickRegion(e.offsetX / w, e.offsetY / h);
+        if (i !== dragHover) {
+          dragHover = i;
+          valley.hover(i);
+          dirty = true;
+        }
+      }
+      return;
+    }
+    const old = span(),
+      dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (Math.hypot(p.x - drag.x, p.y - drag.y) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    if (old > 0 && span() > 0) {
+      valley.zoomBy(span() / old, w / h);
+      valley.orbit(-dx * 0.003, dy * 0.002);
+    } else if (drag.turn) valley.orbit(-dx * 0.006, dy * 0.005);
+    else valley.pan(-dx * basis, -dy * basis * tiltScale);
+    redraw();
+    detailCheck();
+  });
+  let dragHover;
+  canvas.addEventListener("pointerleave", () => {
+    dragHover = undefined;
+    valley.hover(null);
+    dirty = true;
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (drag && Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 6) {
-      let best = Infinity,
+    pointers.delete(e.pointerId);
+    if (available() && drag && !drag.moved && !drag.turn) {
+      let best = battle
+          ? Math.max(20, (0.69 * valley.field.scale) / basis)
+          : 30,
         cmd;
-      for (let m of markers) {
-        const [x, y] = m.screen ?? position(...m.at);
-        const d = Math.min(
-          Math.hypot(x - e.offsetX, y - e.offsetY),
-          Math.hypot(
-            x - e.offsetX,
-            y -
-              e.offsetY -
-              (m.node.classList.contains("move") ? 0 : 0.58 / basis),
-          ),
-        );
-        if (d < best && d < Math.max(22, 0.93 / basis)) {
+      for (const m of markers) {
+        if (m.node.hidden) continue;
+        const [x, y] = m.screen;
+        const d = Math.hypot(x - e.offsetX, y - e.offsetY);
+        if (d < best) {
           best = d;
           cmd = m.node.dataset.pick;
         }
       }
-      if (cmd != null) select(cmd);
+      if (cmd === undefined && !battle) {
+        const site = valley.pickRegion(e.offsetX / w, e.offsetY / h, true);
+        if (Number.isInteger(site)) cmd = site;
+        else if (site) redraw();
+      }
+      if (cmd !== undefined) {
+        if (!battle) valley.select(+cmd, true);
+        select(cmd);
+      }
     }
-    drag = null;
+    if (!pointers.size) drag = null;
   });
-  canvas.addEventListener("pointercancel", () => (drag = null));
+  canvas.addEventListener("pointercancel", () => {
+    drag = null;
+    pointers.clear();
+  });
   canvas.addEventListener(
     "wheel",
     (e) => {
-      if(rider)return;
+      if (!available()) return;
       e.preventDefault();
-      focus(...pan, zoom * Math.exp(-e.deltaY * 0.001));
+      valley.zoomBy(Math.exp(-e.deltaY * 0.0013), w / h);
+      redraw();
+      detailCheck();
     },
     { passive: false },
   );
+  document.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    if (
+      !available() ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      !(
+        ["w", "a", "s", "d", "q", "f", "v", "shift"].includes(k) ||
+        (!battle && k === "e")
+      )
+    )
+      return;
+    held.add(k);
+  });
+  document.addEventListener("keyup", (e) => held.delete(e.key.toLowerCase()));
+  window.addEventListener("blur", () => held.clear());
   document.addEventListener("visibilitychange", () => {
     last = 0;
     if (document.hidden) {
@@ -1051,6 +1335,7 @@ export async function createVista(
   return {
     title(on) {
       atTitle = on;
+      held.clear();
       stageFilm();
       labels.hidden = on;
       startTime = on ? -9999 : performance.now();
@@ -1058,31 +1343,81 @@ export async function createVista(
       dirty = true;
     },
     show,
-    async ride(options){
-      if(rider||battle||atTitle)throw Error("The march is underway");
-      drag=null;
-      rider=await createRide({game:engine.n.campaign,map,rig,surface,models,book,renderer,canvas,holder,clear,settings,sound,...options});
+    async ride(options) {
+      if (rider || battle || atTitle) throw Error("The march is underway");
+      drag = null;
+      held.clear();
+      building = true;
+      try {
+        rider = await createRide({
+          game: engine.n.campaign,
+          map,
+          rig,
+          surface,
+          models,
+          book,
+          renderer,
+          canvas,
+          holder,
+          clear,
+          settings,
+          sound,
+          shared: valley.ride(),
+          ...options,
+        });
+      } catch (e) {
+        valley.returnFromRide();
+        throw e;
+      } finally {
+        building = false;
+      }
       resize();
-      renderer.shadowMap.needsUpdate=true;
+      renderer.shadowMap.needsUpdate = true;
     },
-    dismount(){
-      const active=rider;
-      rider=null;
+    dismount() {
+      const active = rider;
+      rider = null;
       active?.close();
-      sun.shadow.needsUpdate=renderer.shadowMap.needsUpdate=true;
-      dirty=true;
+      if (active) valley.returnFromRide();
+      sun.shadow.needsUpdate = renderer.shadowMap.needsUpdate = true;
+      dirty = true;
       resize();
     },
     march,
     preview,
     resize,
     focus,
+    locate(i) {
+      if (available()) {
+        valley.select(i, true);
+        redraw();
+      }
+    },
     inspect(x, z) {
+      if (terrainMode && !battle) {
+        if (zoom > 1.3) valley.zoomBy(0, w / h);
+        else
+          valley.select(+labels.querySelector(".selected")?.dataset.pick, true);
+        redraw();
+        return;
+      }
       if (zoom >= 3.1 && Math.hypot(x - pan[0], z - pan[1]) < 0.55)
         focus(0, 0, 1);
       else focus(x, z, 3.28);
     },
-    zoom: (factor) => (factor ? focus(...pan, zoom * factor) : focus(0, 0, 1)),
+    zoom(factor) {
+      if (available()) {
+        valley.zoomBy(factor, w / h);
+        redraw();
+        detailCheck();
+      }
+    },
+    turn(delta) {
+      if (available()) {
+        valley.orbit(delta, 0);
+        redraw();
+      }
+    },
     stats: () => ({
       provider: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2",
       models: Object.keys(models ?? {}).length,
@@ -1090,7 +1425,8 @@ export async function createVista(
       playModels: book?.play.size ?? 0,
       distantTrees: book?.far.size ?? 0,
       ...metrics,
-      ...(rider?{screen:"ride",ride:rider.stats()}:{}),
+      ...(terrainMode ? { world: valley.stats() } : {}),
+      ...(rider ? { screen: "ride", ride: rider.stats() } : {}),
     }),
   };
 }

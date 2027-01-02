@@ -1,12 +1,16 @@
 # The road from Tibur
 
-[Play the browser build](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Source for the published game](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/1592b11a8ca46955dc08b202bb11b83c2daa1f6d) · [Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52244532994) · [Production spine](.agent/cavalry-of-rome-spine-v1.0.0.jsonl)
+[The current valley campaign](PART1.md) places all twelve theaters in one landscape. The sections below document earlier releases, including the former coordinate system.
+
+## Previous mounted release (1592b11a)
+
+[Play the browser build](https://luminarylabs-publish.github.io/TheCavalryOfRome/) · [Earlier player source](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/commit/1592b11a8ca46955dc08b202bb11b83c2daa1f6d) · [Pages deployment](https://github.com/LuminaryLabs-Publish/TheCavalryOfRome/actions/runs/52244532994) · [Production spine](.agent/cavalry-of-rome-spine-v1.0.0.jsonl)
 
 ## Mounted reconnaissance
 
 Choose **Ride** at Tibur and steer down the East Ridge approach. A route marker measures distance in meters. Open **Atlas** to select a local flag or one of the twelve theater bases. The marker turns the camera toward that place. Getting there is up to you. You can cross a boundary, explore and turn around without spending a day. Use the flag menu’s explicit deployment choice if you want a different starting point.
 
-The original surveys share some coordinates. The riding atlas moves each theater into a separate frame and blends the hills between them. The 120 battlefields keep their own survey transforms. Every ground tile has 48 subdivisions per side, a one-sample border for surface normals and a shared global lattice. The horse follows the rendered triangles. The renderer keeps a five-by-five window and recycles terrain outside it. The 3D view uses the existing sculpted rider and scenery. The simplified board remains playable without roaming.
+The original surveys shared some coordinates. In this release the riding atlas moved each theater into a separate frame and blended the hills between them. The 120 battlefields keep their own survey transforms. Every ground tile has 48 subdivisions per side, a one-sample border for surface normals and a shared global lattice. The horse follows the rendered triangles. The renderer keeps a five-by-five window and recycles terrain outside it. The 3D view uses the existing sculpted rider and scenery. The simplified board remains playable without roaming.
 
 The campaign and its expedition keep separate orders and separate local riding positions. Crossing a frontier on horseback only scouts it. After a treaty, defeat or victory, confirm one of the four border roads to transfer the army. The riding origin changes by an exact sector width or depth. Camera, travel, surface and grove locations remain aligned. **Engage** switches to the tactical board, and the report returns to the saddle when the war continues.
 
