@@ -3381,10 +3381,10 @@ export function buildLandscape(scene) {
     regions: REGIONS, scale: THEATER_SCALE, size: WORLD_SIZE,
     paths: [...Object.values(ROAD_PATHS), ...COBBLED_PATHS, ...DIRT_PATHS],
     highlight: id => updateRegionSelection(regionSelection, id),
-    animateWorld(camera, elapsed, delta) {
+    animateWorld(camera, elapsed, delta, displaceWater = true) {
       updateSkyDome(sky, camera);
       updateTerrain(terrain, elapsed);
-      updateWater(water, elapsed);
+      if(displaceWater) updateWater(water, elapsed);
       updateMist(mist, camera, elapsed, delta);
       updateMist(highMist, camera, elapsed * 0.6, delta * 0.6);
     }

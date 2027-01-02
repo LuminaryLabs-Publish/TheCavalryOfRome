@@ -1,4 +1,5 @@
 import * as T from "../vendor/graphics.mjs";
+import {settlements,territories} from "./province-scene.mjs";
 import { toWorld, rotation, nearest } from "./valley-space.mjs";
 import { structures } from "./valley-stream.mjs";
 import { grid } from "./valley-roads.mjs";
@@ -32,8 +33,10 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
     mode = "overlook",
     last = 0,
     selected;
-  const focus = vec();
-  let chapter = -1;
+  const focus = vec(), tracking = vec(), forward = vec();
+  let lastDistance=14;
+  let chapter = -1,hovered=null,outline,townLife;
+  const villages=new T.Group();
   function start(duration) {
     if (first || !settings.motion || settings.fast) {
       flight = null;
@@ -41,7 +44,7 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
     }
     flight = {
       pos: camera.position.clone(),
-      quat: camera.quaternion.clone(),
+      subject:camera.getWorldDirection(vec()).multiplyScalar(lastDistance).add(camera.position),
       start: performance.now(),
       duration,
     };
@@ -93,20 +96,27 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
     }
     camera.position.set(aim.x + dx, aim.y + lift, aim.z + dz);
     camera.lookAt(aim);
-    ease(now);
+    ease(now, camera.position.distanceTo(aim));
     camera.updateMatrixWorld();
     first = false;
     return (2 * range * Math.tan((camera.fov * Math.PI) / 360)) / h;
   }
-  function ease(now) {
-    if (!flight) return;
-    const u = clamp((now - flight.start) / flight.duration, 0, 1),
-      k = u * u * (3 - 2 * u);
-    const dist = flight.pos.distanceTo(camera.position);
-    camera.position.lerp(flight.pos, 1 - k);
-    camera.position.y += Math.sin(Math.PI * k) * dist * 0.18;
-    camera.quaternion.slerp(flight.quat, 1 - k);
-    if (u >= 1 || !settings.motion) flight = null;
+  // Track the ground subject through a heading reversal. Interpolating two
+  // unrelated camera rotations can point away from both armies mid-flight.
+  function ease(now, distance) {
+    lastDistance=distance;
+    if(!flight)return;
+    const u=clamp((now-flight.start)/flight.duration,0,1), k=u*u*(3-2*u);
+    if(u>=1||!settings.motion){flight=null;return}
+    camera.getWorldDirection(forward);
+    tracking.copy(camera.position).addScaledVector(forward,distance).lerp(flight.subject,1-k);
+    const dist=flight.pos.distanceTo(camera.position);
+    camera.position.lerp(flight.pos,1-k);
+    camera.position.y+=Math.sin(Math.PI*k)*dist*.18;
+    const terrain=land.height(camera.position.x,camera.position.z);
+    camera.position.y=Math.max(camera.position.y,tracking.y+.25,(terrain??-Infinity)+.64);
+    camera.lookAt(tracking);
+    lastDistance=camera.position.distanceTo(tracking);
   }
   async function mount(s, map, battle, res, context, aspect) {
     const id = s.frontier
@@ -118,6 +128,7 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
     if (id !== token) {
       table.removeFromParent();
       lines.removeFromParent();
+      villages.removeFromParent();
       if (land) {
         land.sun.shadow.dispose();
         clear(land.scene);
@@ -129,11 +140,13 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
           ).storyGround(engine, docs, renderer);
       token = id;
       light.copy(land.sun.position).normalize().multiplyScalar(76);
-      land.scene.add(table, lines);
+      land.scene.add(table, lines,villages);
       first = true;
     }
     const leaving = !!field && !battle;
+    if(field&&!battle)home=null;
     land.chapter = chapter = map.id;
+    land.climate?.(context.dispatch);
     region = land.regions[s.frontier ? 0 : chapter];
     const projected = {
       ...map,
@@ -147,6 +160,10 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
     field = battle ? region.sites[s.target] : null;
     mode = field ? "battle" : "overlook";
     clear(lines);
+    clear(villages);
+    hovered=null;outline=null;
+    townLife=settlements(villages,s,projected,region,land,context.dispatch);
+    villages.visible=!field;
     table.visible = true;
     table.position.set(0, 0, 0);
     table.scale.setScalar(1);
@@ -163,9 +180,10 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
         .filter((p) => Math.hypot(p.x, p.z) < 11.8)
         .map((p) => ({ ...p, y: g.surfaceAt(p.x, p.z) }));
       grid(lines, field, land.height);
-      start(950);
+      start(1450);
       reset(aspect);
     } else {
+      outline=territories(lines,s,projected,region,land);
       g.surfaceAt = land.height;
       g.chart.routes = region.routes;
       scenery = structures(region, land);
@@ -203,6 +221,11 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
   }
   function draw(now, low, point = aim) {
     land.update(camera, point, settings.motion ? now : 0, low);
+    if(!field){
+      if(settings.motion)townLife?.(now,low);
+      lines.visible = mode==="overlook";
+      outline?.(selected,hovered,range);
+    }else lines.visible=true;
     if (
       land.sun.shadow.needsUpdate ||
       now - lastShadow > (low ? 380 : 150) ||
@@ -252,8 +275,23 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
       return at;
     },
     pickRegion(px, py, visit = false) {
-      if (field || !land?.atlas) return;
+      if (field || !land) return;
       ray.setFromCamera({ x: px * 2 - 1, y: 1 - py * 2 }, camera);
+      // A province is a physical location. Pick its own ground before
+      // consulting the older, larger districts in the original survey.
+      const o=ray.ray.origin,d=ray.ray.direction;
+      if(d.y<-.028){
+        let t=Math.max(0,-o.y/d.y);
+        for(let k=0;k<5;k++){
+          const y=land.height(o.x+d.x*t,o.z+d.z*t);
+          if(y==null)break;
+          t=(y-o.y)/d.y;
+        }
+        const pos={x:o.x+d.x*t,z:o.z+d.z*t};
+        const site=nearest(region.sites,pos);
+        if(t>0&&Math.hypot(site.x-pos.x,site.z-pos.z)<(site.i?11.5:6.4)*site.scale)return site.i;
+      }
+      if(!land.atlas)return;
       const hit = ray.intersectObjects(
         land.atlas.regionSelection.userData.regionPickSurfaces,
         false,
@@ -271,13 +309,14 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
     },
     hover(i) {
       if (!land || field) return;
+      hovered=Number.isInteger(i)?i:null;
       if (typeof i === "string") return land.highlight?.(i);
-      const p = region.sites[i];
-      land.highlight?.(p ? land.originalPlace?.(p.x, p.z) : null);
+      land.highlight?.(null);
     },
     select(i, force = false, keepView = false) {
       if (field || !region.sites[i] || (!force && selected === i)) return;
       selected = i;
+      hovered = null;
       if (!keepView) inspect(region.sites[i]);
     },
     focus(x, z, mag) {
@@ -323,7 +362,7 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
       );
     },
     ride() {
-      start(760);
+      start(900);
       land.riding = true;
       mode = "ride";
       table.visible = false;
@@ -332,7 +371,7 @@ export function valleyView(engine, docs, renderer, settings, surface, clear) {
         region,
         camera,
         draw(now, point) {
-          ease(now);
+          ease(now, camera.position.distanceTo(point));
           draw(now, !settings.detail, point);
           return !!flight;
         },

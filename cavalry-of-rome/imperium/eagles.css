@@ -1,0 +1,318 @@
+/* Campaign navigation stays outside the view's central picking area. */
+#roads {
+  position: absolute;
+  left: var(--side);
+  bottom: 16px;
+  z-index: 4;
+  gap: 3px;
+  align-items: stretch;
+  max-width: calc(100% - 84px);
+  border-bottom: 2px solid #bd904f;
+  box-shadow: 0 4px 15px #20180750;
+  background: #171c1cdb;
+}
+#roads:empty,
+.riding #roads,
+.at-title #roads,
+#view.opening-valley #roads,
+#view.in-flight #roads,
+#view.in-flight #key,
+#view.in-flight .camera {
+  display: none;
+}
+#roads .path-caption,
+#roads .pledged {
+  color: #ffe8b4;
+  font: 600 11px/1.35 var(--serif);
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  max-width: 92px;
+  padding: 9px 10px;
+  align-self: center;
+}
+#roads .pledged {
+  max-width: 202px;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 13px;
+}
+#roads button {
+  width: auto;
+  min-width: 43px;
+  min-height: 45px;
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  padding: 5px 12px;
+  text-align: left;
+  border: 1px solid transparent;
+  font: 600 14px/1.14 var(--serif);
+  color: #fff1cb;
+  background: var(--cloth), linear-gradient(#364347, #202a2b);
+  border-radius: 1px;
+}
+#roads small {
+  display: block;
+  text-transform: none;
+  font: 500 11px system-ui;
+  color: #ecd097;
+  letter-spacing: 0.1px;
+}
+#roads [aria-pressed="true"],
+#roads button:hover,
+#roads button:focus-visible {
+  background: var(--silk);
+  border-color: #e7bc76;
+}
+#view:has(#roads:not(:empty)) #notice:not(:empty) {
+  bottom: 76px;
+}
+#road-view [data-recon] {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 16%;
+  background: #492a17eb;
+  color: #ffe4a4;
+  white-space: nowrap;
+}
+#road-view:has(#ride-chart:not([hidden])) [data-recon] {
+  display: none;
+}
+#view canvas {
+  background: linear-gradient(#9aacb3, #ecd6a4);
+}
+#view:not(.flat)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    ellipse farthest-corner at 50% 46%,
+    transparent 59%,
+    #36220924 90%,
+    #1716114d
+  );
+}
+#view .markers {
+  z-index: 2;
+}
+#view .markers .squad {
+  font-size: 11px;
+  min-width: 25px;
+  padding: 0 4px;
+  height: 19px;
+  min-height: 19px;
+  line-height: 1.1;
+  background-color: #1c3039ed;
+  color: #fce7be;
+}
+#view .markers .squad.attacker {
+  background-color: #82261fed;
+}
+#view .markers .squad.selected {
+  color: #351a0c;
+  background-color: #ffe4a4;
+}
+#view .markers .squad.target {
+  background-color: #63231e;
+  color: #fff;
+}
+#view .markers .squad::before {
+  inset: -9px -6px;
+}
+#view .markers .place.Open:not(.selected) {
+  --fabric: #614425;
+  --edging: #ffe09a;
+}
+#view .markers .place[data-reviewed="true"] i {
+  background: #88d4b0;
+}
+#view .markers .place.Isolated:not(:focus):not(:hover):not(.selected) {
+  opacity: 0.84;
+}
+#view .camera {
+  box-shadow: 0 3px 9px #0003;
+}
+.eagle-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-block: 0.55rem;
+}
+.eagle-choices button {
+  flex: 1 0 28%;
+  justify-content: center;
+  min-width: 76px;
+}
+#sheet button.on,
+#sheet button.on:hover {
+  color: #fff3d4;
+  background: var(--silk);
+  border-color: #fed57e;
+}
+.eagle-orders {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+.eagle-orders button {
+  flex: 1 0 155px;
+  justify-content: center;
+}
+.eagle-orders button.primary {
+  flex-grow: 1.7;
+}
+#sheet .block button small {
+  white-space: normal;
+}
+#sheet button:focus-visible,
+#roads button:focus-visible,
+#view button:focus-visible {
+  outline: 3px solid #fff1a4;
+  outline-offset: 2px;
+}
+#sheet .block h3 {
+  margin-block: 6px;
+}
+#view.in-flight canvas {
+  cursor: pointer;
+}
+#view.in-flight::after {
+  content: "Following the column    ·    Tap to skip";
+  color: #fff0c7;
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  transform: translateX(-50%);
+  padding: 7px 13px;
+  background: #151915cb;
+  font: 14px var(--serif);
+  pointer-events: none;
+  white-space: nowrap;
+}
+@media (max-width: 820px), (max-height: 580px) {
+  #roads {
+    left: 9px;
+    bottom: 9px;
+  }
+  #roads .path-caption {
+    display: none;
+  }
+  #roads button {
+    font-size: 13px;
+    padding: 5px 9px;
+  }
+  #view:has(#roads:not(:empty)) #notice:not(:empty) {
+    bottom: 65px;
+    max-width: calc(100% - 115px);
+  }
+  #view .markers .squad::before {
+    inset: -8px -4px;
+  }
+  #view .camera button {
+    width: 40px;
+    min-height: 40px;
+  }
+  #roads .pledged {
+    font-size: 11px;
+    max-width: 135px;
+    padding: 6px;
+  }
+  #roads:has([data-ui="relief"]) .pledged {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  #road-view [data-recon] {
+    bottom: auto;
+    top: 116px;
+    font-size: 13px;
+  }
+  #view .markers .squad {
+    font-size: 10px;
+    min-width: 21px;
+    padding: 1px 3px;
+  }
+  #view .camera {
+    bottom: 7px;
+    right: 7px;
+  }
+  #roads {
+    max-width: calc(100% - 58px);
+  }
+  #roads button {
+    padding-inline: 6px;
+  }
+  #roads button small {
+    font-size: 10px;
+  }
+  #roads button b {
+    max-width: 25vw;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (max-width: 595px) {
+  #view:has(#roads:not(:empty)) .camera {
+    display: grid;
+    grid-template-columns: repeat(2, 40px);
+    gap: 2px;
+  }
+  #view:has(#roads:not(:empty)) #notice:not(:empty) {
+    left: 9px;
+    transform: none;
+    max-width: calc(100% - 110px);
+    bottom: 64px;
+  }
+  #roads {
+    max-width: calc(100% - 110px);
+  }
+  #roads button small {
+    white-space: normal;
+    line-height: 1.1;
+  }
+  #roads button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #roads button b {
+    max-width: 22vw;
+    white-space: nowrap;
+  }
+  #roads button[data-ui="allroads"] {
+    min-width: 36px;
+  }
+}
+@media (max-height: 475px) {
+  #view .camera {
+    grid-template-columns: repeat(2, 38px);
+    right: 6px;
+  }
+  #view .camera button {
+    width: 38px;
+    min-height: 34px;
+  }
+  #roads .pledged,
+  #road-view .ride-place {
+    display: none;
+  }
+  #roads button {
+    min-height: 35px;
+  }
+  #road-view [data-recon] {
+    top: 72px;
+    bottom: auto;
+  }
+}
+#view .markers button.move::before, #view .markers button.squad::before {
+  inset: -4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #roads button {
+    transition: none;
+  }
+}

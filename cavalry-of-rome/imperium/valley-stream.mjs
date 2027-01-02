@@ -72,6 +72,13 @@ export function nearDetail(land, world, state) {
     }
     return values;
   });
+  const buckets=new Map(),tileSize=world.profile.size;
+  const key=(x,z)=>Math.floor(x/tileSize)+"/"+Math.floor(z/tileSize);
+  for(const item of props){
+    const k=key(item.x,item.z);
+    if(!buckets.has(k))buckets.set(k,[]);
+    buckets.get(k).push(item);
+  }
   return function load(tx, tz) {
     const patch = patchAt(world, tx, tz, regions),
       { size } = world.profile;
@@ -87,9 +94,7 @@ export function nearDetail(land, world, state) {
         mesh.water.push(+land.blocked(a, b));
         mesh.trail.push(footpath(patch.roads, a, b));
       }
-    const places = props.filter(
-      (v) => v.x >= x && v.x < x + size && v.z >= z && v.z < z + size,
-    );
+    const places = (buckets.get(key(x,z))??[]).slice();
     const scattered = wayside({ patch: { ...patch, sites: [] }, mesh }).places;
     for (const a of scattered) {
       if (

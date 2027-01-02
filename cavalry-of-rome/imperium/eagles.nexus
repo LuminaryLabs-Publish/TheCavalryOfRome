@@ -1,0 +1,311 @@
+{
+  "id": "rome.eagles",
+  "version": "1",
+  "inputs": {
+    "request": "object"
+  },
+  "steps": [
+    {
+      "id": "read",
+      "use": "rome.dispatch",
+      "version": "1",
+      "bind": {
+        "request": "input.request",
+        "book": {
+          "value": {
+            "theaters": [
+              {
+                "terrain": "Olive terraces",
+                "brief": "Follow the grain carts. Watch the high left bank for Valeria’s line.",
+                "field": "orchard",
+                "hue": 12041331,
+                "cloth": 3762564,
+                "marks": [
+                  "Mill",
+                  "Orchard",
+                  "Cistern",
+                  "Vineyard",
+                  "Cypress gate",
+                  "Tollhouse",
+                  "Shrine",
+                  "Dry creek",
+                  "Forum",
+                  "Citadel"
+                ]
+              },
+              {
+                "terrain": "Salt quays",
+                "brief": "The fleet sails on day six. Cut through two harbors before their signal fires join.",
+                "field": "coast",
+                "hue": 12174220,
+                "cloth": 2914457,
+                "marks": [
+                  "Dry dock",
+                  "Net sheds",
+                  "White stair",
+                  "Lava bench",
+                  "Citrus wharf",
+                  "Signal fire",
+                  "Salt vats",
+                  "Reed marsh",
+                  "Sea wall",
+                  "Fleet gate"
+                ]
+              },
+              {
+                "terrain": "Silver road",
+                "brief": "The convoy splits at the mines. Choose the pay wagon or bring the workers back safely.",
+                "field": "scrub",
+                "hue": 13872742,
+                "cloth": 3760772,
+                "marks": [
+                  "Ochre ford",
+                  "Hammer mill",
+                  "Kiln road",
+                  "Cart track",
+                  "Copper arch",
+                  "Slate bend",
+                  "Ox bridge",
+                  "Quarry steps",
+                  "Smelter",
+                  "Silver vault"
+                ]
+              },
+              {
+                "terrain": "Cloud pass",
+                "brief": "The pass narrows above the timberline. Guard the infantry as your horses climb.",
+                "field": "alpine",
+                "hue": 11978931,
+                "cloth": 5262463,
+                "marks": [
+                  "Snow gate",
+                  "Avalanche field",
+                  "Pine shelf",
+                  "Beacon crag",
+                  "Ice road",
+                  "Refuge",
+                  "High saddle",
+                  "Blue glacier",
+                  "Fir terraces",
+                  "Rock bastion"
+                ]
+              },
+              {
+                "terrain": "Rain country",
+                "brief": "Find the lost legion. Hold the road with shields while the refugees pass.",
+                "field": "pines",
+                "hue": 10073465,
+                "cloth": 3108453,
+                "marks": [
+                  "Rain shrine",
+                  "Reed flats",
+                  "Charcoal kilns",
+                  "Mill race",
+                  "Longhouse",
+                  "Alder road",
+                  "Moated farm",
+                  "Oak landing",
+                  "Gatehouse",
+                  "Council stones"
+                ]
+              },
+              {
+                "terrain": "Rhine crossings",
+                "brief": "Seize the bridgeheads. Watch for riders at the far end of a narrow crossing.",
+                "field": "pines",
+                "hue": 7904381,
+                "cloth": 3167356,
+                "marks": [
+                  "Bridge watch",
+                  "Pine ramp",
+                  "Ferry house",
+                  "Peat bank",
+                  "Sand spit",
+                  "Log raft",
+                  "River tower",
+                  "Flood line",
+                  "Birch grove",
+                  "River keep"
+                ]
+              },
+              {
+                "terrain": "Iron hills",
+                "brief": "The gate guards fight shoulder to shoulder. Draw them apart before you charge.",
+                "field": "rock",
+                "hue": 10332539,
+                "cloth": 5782904,
+                "marks": [
+                  "Iron bloom",
+                  "Coal yard",
+                  "Falcon spur",
+                  "Granite step",
+                  "Larch stand",
+                  "Switchback",
+                  "Pass tower",
+                  "East horn",
+                  "Sunken road",
+                  "Mountain crown"
+                ]
+              },
+              {
+                "terrain": "Bronze narrows",
+                "brief": "Take the ferry roads to slow the relief column. Screen the exposed shore.",
+                "field": "coast",
+                "hue": 13942921,
+                "cloth": 2128273,
+                "marks": [
+                  "Strait watch",
+                  "Cypress dock",
+                  "Lower slip",
+                  "Bronze yard",
+                  "Sail loft",
+                  "Narrows",
+                  "Black sand",
+                  "Mast hill",
+                  "Beacon pier",
+                  "Sea gate"
+                ]
+              },
+              {
+                "terrain": "Wind plateau",
+                "brief": "Watch the archers slip back. Advance in cover until the cavalry can close.",
+                "field": "scrub",
+                "hue": 13806955,
+                "cloth": 6308989,
+                "marks": [
+                  "Eagle rock",
+                  "Dry ridge",
+                  "Pack road",
+                  "Arena steps",
+                  "Glassworks",
+                  "Fig terrace",
+                  "Temple ruin",
+                  "Arrow field",
+                  "Caravan camp",
+                  "Eastern rampart"
+                ]
+              },
+              {
+                "terrain": "Painted wells",
+                "brief": "Water keeps this column alive. Secure the marked wells and cut off the prefect.",
+                "field": "desert",
+                "hue": 14859637,
+                "cloth": 3174006,
+                "marks": [
+                  "Red cliffs",
+                  "Lime well",
+                  "Way shrine",
+                  "Palm spring",
+                  "Outer wall",
+                  "Deep cistern",
+                  "Painted well",
+                  "Canal road",
+                  "Dust market",
+                  "Oasis gate"
+                ]
+              },
+              {
+                "terrain": "Winter grain",
+                "brief": "The fleet is taking on grain. Secure the warehouses while there is still daylight.",
+                "field": "desert",
+                "hue": 14134626,
+                "cloth": 3294567,
+                "marks": [
+                  "Sandstone court",
+                  "Date garden",
+                  "Grain store",
+                  "Press house",
+                  "Harbor stores",
+                  "Market stairs",
+                  "Salt road",
+                  "Shipyard",
+                  "Sea bluff",
+                  "Fleet arsenal"
+                ]
+              },
+              {
+                "terrain": "Road home",
+                "brief": "Bring the witnesses through the rain. Protect the old standards on the last approach to Rome.",
+                "field": "orchard",
+                "hue": 11845242,
+                "cloth": 4278130,
+                "marks": [
+                  "Outer quay",
+                  "Wet causeway",
+                  "Cypress tombs",
+                  "Old aqueduct",
+                  "Postal road",
+                  "Vine press",
+                  "Fallen arch",
+                  "Signal tower",
+                  "Witness camp",
+                  "Senate steps"
+                ]
+              }
+            ],
+            "goals": [
+              "Land a cavalry charge",
+              "Break through in five rounds",
+              "Hold morale at 50 or higher in each surviving cohort",
+              "Leave two supply in the field chest",
+              "Finish with troops on both flanks",
+              "Carry a doctrine card into action",
+              "Keep at least three formations, or all if fewer",
+              "Strike from higher ground",
+              "Finish with Momentum in reserve",
+              "Deal three damage in one blow"
+            ],
+            "counters": [
+              [
+                "pursuit",
+                "Pursue wounded units"
+              ],
+              [
+                "hold",
+                "Hold the center"
+              ],
+              [
+                "isolate",
+                "Trap isolated formations"
+              ],
+              [
+                "raider",
+                "Hunt your skirmishers"
+              ],
+              [
+                "column",
+                "Push down the road"
+              ],
+              [
+                "flank",
+                "Send scouts wide"
+              ],
+              [
+                "escort",
+                "Target your infantry"
+              ],
+              [
+                "kite",
+                "Keep archers at range"
+              ],
+              [
+                "gate",
+                "Brace at the gate"
+              ],
+              [
+                "cover",
+                "Find woodland cover"
+              ]
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "order": "object"
+  },
+  "publish": {
+    "order": "read.order"
+  }
+}

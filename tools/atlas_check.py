@@ -27,13 +27,14 @@ BOOT = """async () => {
  const {artOps}=await import('./imperium/atelier.mjs');
  const {createVista}=await import('./imperium/vista.mjs');
  const docs={};
- for(const id of ['theater','field','scenery','atelier','effects','landscape','routes','aftermath','settlement','maneuver','siege','frontier','roam','range','valley'])
+ for(const id of ['theater','field','scenery','atelier','effects','landscape','routes','aftermath','settlement','maneuver','siege','frontier','roam','range','valley','eagles'])
    docs[id]=await (await fetch('./imperium/'+id+'.nexus')).json();
  const engine=await openGame({...docs,operations:[...artOps,placementOp]});
  const view=await createVista(engine,docs,document.querySelector('#view'),
     ()=>{}, {motion:false,detail:false,fast:true},{play(){}});
  window.prepare=async state=>{
-    const game=(await openGame({...docs,state})).n.campaign;
+    const game=engine.n.campaign;
+    await game.command({type:"frontier-story",state});
     const map=game.getMap();
     const target=map.sites[state.target].name;
     await view.show(game.getState(),map);

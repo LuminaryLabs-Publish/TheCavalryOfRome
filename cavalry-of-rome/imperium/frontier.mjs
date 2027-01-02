@@ -2,6 +2,7 @@
 // lifetime statistics and the changing frontier have their own versioned state.
 import { standardOf } from "./logistics.mjs";
 import { mapFor } from "./war.mjs";
+import { restoreWorks } from "./eagles.mjs";
 import { provinceState } from "./settlement.mjs";
 import { digest, neighbors, provinceKey, sectorAt } from "./frontier-map.mjs";
 const check = (ok, message) => {
@@ -233,6 +234,7 @@ async function muster(ctx, f, source, travel = 0) {
   f.outcome = null;
   f.briefing = true;
   s.frontier = f;
+  restoreWorks(s);
   if (source?.frontier && source.history) s.history = source.history;
   const previous = f.history[0]?.outcome;
   // Refit a small cadre. Renumber the local roster so neither serial nor
@@ -325,7 +327,14 @@ function settle(s, result) {
   const key = w.sector.key;
   const projects =
     (f.regions[key]?.projects ?? 0) | (f.works ? 1 << w.kind : 0);
+  // Two bits per site. Reoccupying the same sector reactivates surviving works.
+  let buildings=f.regions[key]?.buildings??0;
+  for(const i of s.held){
+    const work=s.staff?.works[i];
+    if(work)buildings=(buildings&~(3<<(2*i)))|(work<<(2*i));
+  }
   f.regions[key] = {
+    ...(buildings?{buildings}:{}),
     outcome: result,
     turn: f.turn,
     visits: (f.regions[key]?.visits ?? 0) + 1,
@@ -494,6 +503,7 @@ export function validateFrontier(s) {
           integer(r.visits, 1, f.serial) &&
           integer(r.rival, 0, 5) &&
           integer(r.projects, 0, 255) &&
+          (r.buildings===undefined || integer(r.buildings,0,4194303)) &&
           r.works === !!r.projects &&
           integer(r.claims, 1, 2047) &&
           typeof r.works === "boolean" &&

@@ -369,13 +369,13 @@ export function report(s, ui) {
   }
   return false;
 }
-function download(state) {
+export function download(state) {
   const href = URL.createObjectURL(
     new Blob([JSON.stringify(state)], { type: "application/json" }),
   );
   const anchor = document.createElement("a");
   anchor.href = href;
-  anchor.download =
+  anchor.download = !state.frontier ? "rome-story-"+(state.chapter+1)+"-day-"+state.day+".json" :
     "rome-frontier-" +
     state.frontier.seed +
     "-" +
@@ -425,7 +425,7 @@ function menu(s, ui) {
     "frontier",
   );
 }
-function offerFile(ui) {
+export function offerFile(ui, story=false) {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "application/json,.json";
@@ -435,7 +435,17 @@ function offerFile(ui) {
     try {
       if (file.size > 16 * 1024 * 1024)
         throw Error("Expedition file too large");
-      const state = decode(await file.text(), ui.validate);
+      const text=await file.text();
+      if(story){
+        const state=ui.validate(JSON.parse(text));
+        if(state.frontier||JSON.stringify(state).includes("<"))throw Error("Incompatible campaign");
+        ui.modal("Restore campaign?",
+          "<p>This replaces your story checkpoint with chapter "+(state.chapter+1)+", day "+state.day+". Your Frontier slot is separate.</p>"+
+          '<button id="restore-story" class="primary">Restore</button>'+ui.btn("back","Cancel"));
+        document.getElementById("restore-story").onclick=()=>ui.act({type:"frontier-story",state,imported:true});
+        return;
+      }
+      const state = decode(text, ui.validate);
       ui.modal(
         "Restore expedition?",
         "<p>This replaces the active frontier only. " +
@@ -451,7 +461,7 @@ function offerFile(ui) {
     } catch {
       ui.modal(
         "Could not restore",
-        "<p>Select a valid exported frontier file. Your current save is unchanged.</p>" +
+        "<p>Select a valid exported "+(story?"story":"frontier")+" file. Your current save is unchanged.</p>" +
           ui.btn("back", "Return"),
       );
     }
@@ -470,7 +480,7 @@ export function action(id, s, ui) {
       v = map.sites[s.target];
     modal(
       v.name,
-      (ui.scoutReport || "") + "<p>" +
+      (ui.scoutReport || "") + (ui.mission?.()??"") + "<p>" +
         benefits[v.kind] +
         " · " +
         mission(s.chapter, v.i)[0] +

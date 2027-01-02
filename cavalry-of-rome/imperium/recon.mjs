@@ -1,4 +1,4 @@
-// An intelligence map shows only terrain. Do not reveal a defender's hand or its hidden orders.
+// A mounted survey adds the visible deployment. Hidden hands and orders stay private.
 export function fieldSurvey(land) {
   if (!land?.routes) return "";
   const {
@@ -50,6 +50,12 @@ export function fieldSurvey(land) {
       );
     })
     .join("");
+  const signs={heavy:"C",medium:"L",light:"S"};
+  const screen=(land.garrison??[]).map(unit=>{
+    const tile=land.cells.find(c=>c.q===unit.q&&c.r===unit.r);
+    if(!tile)return "";
+    return '<g transform="translate('+tile.x*10+' '+tile.z*10+')"><circle r="8" fill="#74222a" stroke="#ffdf96"/><text fill="white" y="3">'+signs[unit.type]+'</text></g>';
+  }).join("");
   const road = land.road.length
     ? land.road
     : land.cells
@@ -67,12 +73,12 @@ export function fieldSurvey(land) {
     road
       .map(([x, z]) => (10 * x).toFixed(2) + "," + (10 * z).toFixed(2))
       .join(" ") +
-    '"/></svg>' +
+    '"/>'+screen+'</svg>' +
     "<div><strong>Scouts report</strong><p>" +
     flank +
     " " +
     (spans ? spans + " crossings. " : "") +
     tip +
-    "</p><small>Gold road · ♠ Woods · ▲ Rock</small></div></aside>"
+    "</p><small>Gold road · ♠ Woods · ▲ Rock"+(screen?"<br>Enemy · C Cavalry · L Legions · S Skirmishers":"")+"</small></div></aside>"
   );
 }

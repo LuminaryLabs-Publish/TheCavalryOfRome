@@ -456,6 +456,7 @@ export async function createRide({
  </section>
  <div class="ride-place"></div><div class="ride-legend">WASD or arrows to ride · Drag to look · Shift to gallop · E for orders</div>
  <div class="ride-stick" role="group" aria-label="Drag to ride"><i></i></div>
+ <button data-recon hidden></button>
  <div class="ride-actions"><button data-run aria-pressed="false">Gallop</button><button data-order></button><button data-enter></button></div>
  <div class="ride-lens"><button data-next title="Next waypoint" aria-label="Next waypoint">›</button><button aria-label="Closer" data-closer>+</button><button aria-label="Wider" data-wider>−</button></div>`;
   holder.append(ui);
@@ -519,6 +520,9 @@ export async function createRide({
       routes[near.i] === "Open" &&
       state.supply > 0 &&
       state.roster.length > 0;
+    const canScout=!settled&&inside&&near&&routes[near.i]==="Open";
+    find("[data-recon]").hidden=!canScout;
+    if(canScout)set("[data-recon]",(state.staff?.sights&(1<<near.i)?"✓ Review ":"Scout ")+near.name+" · V");
     find("[data-enter]").hidden = !eligible && !(gate && settled);
     find("[data-order]").hidden = !near || !inside || settled;
     if (near) set("[data-order]", near.name + " · Orders");
@@ -554,6 +558,11 @@ export async function createRide({
     const gate = gates.find((g) => spacing(g, p) < 4);
     if (gate && settled) exit("cross", gate.side, { ...p });
     else if (near && !settled) exit("march", near.i);
+  };
+  const scout=()=>{
+    if(!near||find("[data-recon]").hidden)return;
+    save();sound.play("standard");
+    exit("scout",near.i,{range:spacing(near,p)});
   };
   const intel = () => {
     if (near && !find("[data-order]").hidden) exit("intel", near.i);
@@ -654,6 +663,7 @@ export async function createRide({
   listen(find("[data-return]"), "click", () => exit());
   listen(find("[data-enter]"), "click", engage);
   listen(find("[data-order]"), "click", intel);
+  listen(find("[data-recon]"),"click",scout);
   listen(find("[data-next]"), "click", change);
   listen(find("[data-bearing]"), "click", steer);
   listen(find("[data-closer]"), "click", () => zoom(0.82));
@@ -680,6 +690,7 @@ export async function createRide({
       if (!e.repeat) {
         if (k === "escape" || k === "m") exit();
         else if (k === "e") intel();
+        else if (k === "v") scout();
         else if (k === "n") change();
         else if (k === "f") steer();
         else if (k === "+" || k === "=") zoom(0.85);

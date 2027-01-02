@@ -22,7 +22,8 @@ class Quiet(SimpleHTTPRequestHandler):
 
 def qualify(driver, mode, suites):
     root = Path(__file__).resolve().parents[1]
-    fixtures = json.loads(subprocess.check_output(["node", root / "tools/fixtures.mjs"]))
+    source = os.getenv("FIXTURES")
+    fixtures = json.loads(Path(source).read_text() if source else subprocess.check_output(["node", root / "tools/fixtures.mjs"]))
     gpu = mode == "webgpu"
     args = ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--disable-dev-shm-usage"]
     if gpu:
@@ -90,6 +91,7 @@ def qualify(driver, mode, suites):
                 for i, selector in enumerate(fixtures[key]["click"]):
                     if key == "tibur-ready" and i == 1:
                         assert "charge" in page.locator(selector).get_attribute("class")
+                    print("click", key, selector, flush=True)
                     page.locator(selector).click()
                 if key == "tibur-ready":
                     page.wait_for_function("GameHost.getState().session.battle.events.some(e=>e.type==='unit-attacked'&&e.charge)")

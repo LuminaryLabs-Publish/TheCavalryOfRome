@@ -54,6 +54,12 @@ with sync_playwright() as p:
         log(name,stats())
         shot=page.screenshot(path=str(out/(name+".jpg")),quality=92)
         assert len(shot)>23000
+        if not moving and stats()["screen"]=="battle":
+            covered=page.evaluate("""() => [...document.querySelectorAll(".markers [data-pick]:not([hidden])")].filter(b=>{
+                const r=b.getBoundingClientRect();
+                return !b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+            }).map(b=>b.dataset.pick)""")
+            assert not covered, ("Covered battle controls",covered)
         assert not errors,errors[:3]
     def boot():
         page.goto(base,wait_until="domcontentloaded",timeout=150000)
@@ -95,12 +101,43 @@ with sync_playwright() as p:
             info=stats()["world"]
             assert [info[k] for k in ("size","sourceVertices","fields","chapters","rivers","lakes","bridges","tradeRoads")]==[18000,271441,120,12,7,6,7,204]
             initial=state()
-            if mode=="campaign":
+            if mode=="staff":
+                press("road-2")
+                wait("GameHost.getState().target===2")
+                press("road-1")
+                wait("GameHost.getState().target===1")
+                press("quarters")
+                press("manage-0")
+                press("works-0-1")
+                wait("GameHost.getState().staff?.works[0]===1")
+            if mode in ("campaign","staff"):
                 press("quarters")
                 press("hire-heavy")
                 wait("GameHost.getState().roster.length===5")
                 press("stance-1")
                 wait("GameHost.getState().stance===1")
+            if mode=="staff":
+                press("explore")
+                wait("GameHost.stats().ride?.ready")
+                click("[data-recon]")
+                wait("GameHost.getState().staff?.sights===2")
+                press("wing-1")
+                wait("GameHost.getState().staff?.approach===1")
+                press("writ")
+                wait("GameHost.getState().staff?.pledge===1")
+                wait("!!document.querySelector('dialog[open] [data-ui=commitwing]')")
+                snap("scouted")
+                press("commitwing")
+                loaded("battle")
+                assert state()["session"]["wing"]==1 and state()["session"]["writ"]
+                assert stats()["soldiers"]>stats()["reserves"]>100
+                snap("cohort")
+                saved=state()
+                page.reload(wait_until="domcontentloaded")
+                wait("!!window.GameHost")
+                press("continue")
+                loaded("battle")
+                assert state()==saved
             if mode=="march":
                 press("march")
                 if moving:
@@ -133,7 +170,7 @@ with sync_playwright() as p:
                 click("[data-enter]")
                 loaded("battle")
                 snap("battle")
-            if mode=="campaign":
+            if mode in ("campaign","staff"):
                 for _ in range(150):
                     if state()["phase"]!="battle":break
                     press("delegate")
@@ -154,6 +191,21 @@ with sync_playwright() as p:
                 assert state()==saved
                 assert page.locator('.place.Roman[data-pick="1"]').is_visible()
                 snap("restored")
+                if mode=="staff":
+                    assert state()["staff"]["works"][0]==1
+                    press("pause")
+                    press("settings")
+                    with page.expect_download() as backup:
+                        press("storyexport")
+                    path=backup.value.path()
+                    assert json.loads(path.read_text())==saved
+                    with page.expect_file_chooser() as chooser:
+                        press("storyimport")
+                    chooser.value.set_files(str(path))
+                    click("#restore-story")
+                    wait("!document.querySelector('dialog[open]')")
+                    loaded("overlook")
+                    assert state()==saved
             if mode in ("play","march"):
                 assert stats()["world"]["site"]==info["site"]
                 assert stats()["world"]["field"]=="0/1"

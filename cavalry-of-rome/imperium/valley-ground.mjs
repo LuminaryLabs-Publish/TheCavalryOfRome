@@ -1,3 +1,5 @@
+import {visibleBatches} from "./valley-batches.mjs";
+import {coastline} from "./coast.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { buildLandscape } from "../src/renderer.js";
 import { prepareWater } from "../src/water-safe-renderer.js";
@@ -9,7 +11,7 @@ import {
   prepareDistrict,
   nearest,
 } from "./valley-space.mjs";
-import { surveyMesh, waterways } from "./valley-mesh.mjs";
+import { streamSurvey, waterways } from "./valley-mesh.mjs";
 import { roadsFor } from "./valley-roads.mjs";
 import { mapFor } from "./war.mjs";
 
@@ -90,7 +92,8 @@ export async function storyGround(engine, docs, renderer) {
     regions.push(await engine.n.campaign.ridingGround({ chapter }));
     if (chapter % 3 === 2) await new Promise((r) => requestAnimationFrame(r));
   }
-  const { raw, atlas, settle } = originalSurvey(renderer);
+  const { raw, atlas } = originalSurvey(renderer);
+  await new Promise(r=>requestAnimationFrame(r));
   const unit = regions[0].sites[1].land.unit;
   const { rivers, lakes } = atlas.water.userData;
   const wet = waterways([...rivers, ...lakes], unit);
@@ -113,7 +116,7 @@ export async function storyGround(engine, docs, renderer) {
   regions.forEach((r, i) => prepareDistrict(r, maps[i], perChapter[i], spec));
   const sites = regions.flatMap((r) => r.sites);
   const material = landMaterials(unit, atlas.terrain.material);
-  const terrain = surveyMesh(
+  const terrain = await streamSurvey(
     atlas.terrain.geometry,
     sites,
     spec,
@@ -153,6 +156,7 @@ export async function storyGround(engine, docs, renderer) {
     } else landscape.add(child);
   }
   scene.add(landscape, terrain.patches);
+  const seaLevel=coastline(scene,terrain,material.water,spec,atlas.terrain.geometry.parameters.widthSegments);
   const sun = atlas.sun;
   scene.add(sun.target);
   Object.assign(sun.shadow.camera, {
@@ -165,6 +169,7 @@ export async function storyGround(engine, docs, renderer) {
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.autoUpdate = false;
+  sun.shadow.mapSize.set(1536,1536);
   sun.shadow.normalBias = 0.016;
   atlas.terrain.visible =
     atlas.battleMarkers.visible =
@@ -172,7 +177,12 @@ export async function storyGround(engine, docs, renderer) {
       false;
   atlas.borders.visible = atlas.regionSelection.visible = false;
   for (const body of [...rivers, ...lakes]) body.material = material.water;
-  const districts = regions.map((r, i) => roadsFor(r, maps[i], terrain));
+  const cull=visibleBatches([atlas.treeLines,atlas.farmsteads,atlas.villageClusters,atlas.rockOutcrops,atlas.environmentDressing]);
+  const districts=[];
+  for (let i=0;i<regions.length;i++){
+    districts.push(roadsFor(regions[i],maps[i],terrain));
+    if(i%4===3)await new Promise(r=>requestAnimationFrame(r));
+  }
   scene.add(...districts.map((d) => d.group));
   const districtsAt = new Map();
   function index(x, z) {
@@ -200,6 +210,7 @@ export async function storyGround(engine, docs, renderer) {
   let last = -1;
   const stats = {
     size: spec.span,
+    seaLevel,
     sourceVertices: atlas.terrain.geometry.attributes.position.count,
     vertices: terrain.vertices,
     triangles: terrain.triangles,
@@ -217,6 +228,7 @@ export async function storyGround(engine, docs, renderer) {
   };
   return {
     spec,
+    climate:material.region,
     scene,
     sun,
     atlas,
@@ -228,13 +240,15 @@ export async function storyGround(engine, docs, renderer) {
     stats,
     limit: terrain.limit,
     update(camera, focus, now, low) {
+      cull(camera);
       const time = now * 0.001;
       material.time.value = time;
       eye.position.copy(camera.position).multiplyScalar(unit);
       atlas.sky.position.copy(eye.position);
-      if (last < 0 || Math.abs(time - last) > (low ? 0.15 : 0.05)) {
-        atlas.animateWorld(eye, time, Math.min(0.2, Math.abs(time - last)));
-        settle();
+      if (last < 0 || Math.abs(time - last) > (low ? 0.24 : 0.095)) {
+        // Only the legacy entry displaces the water vertices. The campaign
+        // keeps the clamped banks stable while the node material animates.
+        atlas.animateWorld(eye, time, Math.min(0.2, Math.abs(time - last)), false);
         last = time;
       }
       const x = focus.x,
@@ -252,6 +266,7 @@ export async function storyGround(engine, docs, renderer) {
           bounds.center.distanceTo(camera.position) <
             bounds.radius + (low ? 23 : 42) ||
             (range < 34 && bounds.center.distanceTo(focus) < bounds.radius + 8),
+          bounds.center.distanceTo(camera.position)>bounds.radius+(low?66:112),
         );
       }
       atlas.mist.visible = atlas.highMist.visible = range > 12;

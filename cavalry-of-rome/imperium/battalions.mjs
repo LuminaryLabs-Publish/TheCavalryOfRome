@@ -95,7 +95,7 @@ function patrolLength(path) {
   return lengths.get(path);
 }
 const smooth = (x) => x * x * (3 - 2 * x);
-function animateFormation(s, now) {
+export function animateFormation(s, now) {
   const { a, root } = s,
     time = now * 0.001;
   root.position.set(a.x, a.y, a.z);

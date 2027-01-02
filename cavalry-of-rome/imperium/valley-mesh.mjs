@@ -12,7 +12,26 @@ export function triangle(a, b, c, d, u, v) {
 
 // Retain the carved grid. Subdivide only the squares touched by the tactical
 // survey. Each square stores the same diagonal and vertices the GPU receives.
-export function surveyMesh(geo, sites, spec, material) {
+export function surveyMesh(...inputs){
+  const build=chunks(...inputs);
+  let step;
+  do step=build.next(); while(!step.done);
+  return step.value;
+}
+export async function streamSurvey(...inputs){
+  const build=chunks(...inputs);
+  let start=performance.now();
+  for(;;){
+    const step=build.next();
+    if(step.done)return step.value;
+    if(performance.now()-start>12){
+      if(globalThis.scheduler?.yield)await scheduler.yield();
+      else await new Promise(r=>setTimeout(r,0));
+      start=performance.now();
+    }
+  }
+}
+function* chunks(geo, sites, spec, material) {
   const { span, unit, reach } = spec,
     n = geo.parameters.widthSegments,
     stride = n + 1;
@@ -191,7 +210,20 @@ export function surveyMesh(geo, sites, spec, material) {
       append(indices, true);
       append(coarse, false);
       // Use one shared vertex buffer and one immutable index buffer per chunk.
-      chunk.setIndex(indices.concat(distant));
+      // A coarser horizon keeps full source vertices on the adjoining
+      // perimeter. Use fans on boundary cells to avoid hanging vertices.
+      const horizon=[];
+      if(n%side===0){
+        const key=(i,j)=>cache.get(4*(i+col)+4*(j+row)*(4*n+1));
+        for(let j=0;j<side;j+=2)for(let i=0;i<side;i+=2){
+          const a=key(i,j),b=key(i,j+2),c=key(i+2,j+2),d=key(i+2,j);
+          if(i&&j&&i<side-2&&j<side-2){horizon.push(a,b,d,b,c,d);continue}
+          const ring=[a,...(i?[]:[key(i,j+1)]),b,...(j===side-2?[key(i+1,j+2)]:[]),
+            c,...(i===side-2?[key(i+2,j+1)]:[]),d,...(j?[]:[key(i+1,j)])];
+          for(let k=0;k<ring.length;k++)horizon.push(key(i+1,j+1),ring[k],ring[(k+1)%ring.length]);
+        }
+      }
+      chunk.setIndex(indices.concat(distant,horizon));
       chunk.setDrawRange(0, indices.length);
 
       vertices += positions.length / 3;
@@ -200,9 +232,16 @@ export function surveyMesh(geo, sites, spec, material) {
       node.receiveShadow = true;
       const fineCount = indices.length,
         farCount = distant.length;
-      node.userData.detail = (close) =>
-        chunk.setDrawRange(close ? 0 : fineCount, close ? fineCount : farCount);
+      let tier=0;
+      node.userData.detail = (close,far) =>{
+        const next=close?0:far&&horizon.length?2:1;
+        if(tier===next)return;
+        tier=next;
+        if(tier===2)chunk.setDrawRange(fineCount+farCount,horizon.length);
+        else chunk.setDrawRange(close?0:fineCount,close?fineCount:farCount);
+      };
       patches.add(node);
+      yield;
     }
   return { patches, height, base, vertices, triangles };
 }

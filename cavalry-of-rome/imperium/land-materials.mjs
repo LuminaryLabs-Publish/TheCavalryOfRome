@@ -1,152 +1,172 @@
-// TSL versions of the survey's two ShaderMaterials. Coordinates and noise stay
-// in original metres, even though the campaign moves in 58 m survey steps.
+// Keep the survey's vertex pigments, heights and original metre scale. Bake
+// four octaves of tileable value noise once instead of folding the same
+// vectors in both water and land shaders at every pixel.
 import {
   MeshBasicNodeMaterial,
   DoubleSide,
   Fn,
   attribute,
   cameraPosition,
-  float,
   mix,
   normalGeometry,
   positionWorld,
   smoothstep,
   sRGBTransferEOTF,
   uniform,
-  uv,
   vec2,
   vec3,
+  DataTexture,
+  RepeatWrapping,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  texture,
+  Color,
 } from "../vendor/graphics.mjs";
 
-const tri = (x) => x.fract().sub(0.5).abs();
-function noise(input) {
-  let p = input.toVar(),
-    base = p.toVar(),
-    sum = float(0).toVar();
-  for (let i = 1; i <= 5; i++) {
-    const d = vec3(
-      tri(base.z.add(tri(base.y))),
-      tri(base.z.add(tri(base.x))),
-      tri(base.y.add(tri(base.x))),
+function grainAtlas() {
+  const side = 256,
+    pixels = new Uint8Array(side * side * 4);
+  let seed = 14737;
+  const lattice = Float32Array.from({ length: side * side }, () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  });
+  const lerp = (a, b, t) => a + (b - a) * t * t * (3 - 2 * t);
+  function sample(x, z, n) {
+    const a = (x * n) / side,
+      b = (z * n) / side,
+      i = a | 0,
+      j = b | 0;
+    const at = (dx, dz) => lattice[((i + dx) % n) + side * ((j + dz) % n)];
+    return lerp(
+      lerp(at(0, 0), at(1, 0), a - i),
+      lerp(at(0, 1), at(1, 1), a - i),
+      b - j,
     );
-    const q = p.add(d).mul(1.2).toVar();
-    p.assign(
-      vec3(
-        q.x.mul(0.97).add(q.z.mul(0.242)),
-        q.y,
-        q.z.mul(0.97).sub(q.x.mul(0.242)),
-      ),
-    );
-    sum.addAssign(tri(p.z.add(tri(p.x.add(tri(p.y))))).div(1.2 * 1.5 ** i));
-    base.assign(base.mul(2).add(0.18));
   }
-  return sum.sub(0.3).max(0).mul(2.5);
+  for (let j = 0; j < side; j++)
+    for (let i = 0; i < side; i++) {
+      const k = j * side + i;
+      pixels[4 * k] =
+        255 *
+        (sample(i, j, 5) * 0.49 +
+          sample(i, j, 13) * 0.28 +
+          sample(i, j, 33) * 0.16 +
+          sample(i, j, 82) * 0.07);
+      pixels[4 * k + 1] =
+        255 *
+        (sample(i, j, 12) * 0.45 +
+          sample(i, j, 34) * 0.32 +
+          sample(i, j, 86) * 0.23);
+      pixels[4 * k + 2] = 255 * lattice[k];
+      pixels[4 * k + 3] = 255;
+    }
+  const tex = new DataTexture(pixels, side, side);
+  tex.wrapS = tex.wrapT = RepeatWrapping;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
 }
 export function landMaterials(unit, legacy) {
   const time = uniform(0),
-    fog = legacy.uniforms.fogDensity.value;
-  // The GLSL programs wrote directly to the framebuffer. Decode before the
-  // renderer does its final output transform, avoiding a second gamma pass.
-  const flat = () =>
-    new MeshBasicNodeMaterial({ fog: false, toneMapped: false });
+    climate = uniform(new Color(0.81, 0.76, 0.51)),
+    snow = uniform(0);
+  const noise = grainAtlas(),
+    flat = () => new MeshBasicNodeMaterial({ fog: false, toneMapped: false });
   const soil = flat(),
     water = flat();
+  soil.addEventListener("dispose", () => noise.dispose());
   soil.colorNode = Fn(() => {
     const p = positionWorld.mul(unit).toVar(),
       n = normalGeometry.normalize().toVar();
-    const view = cameraPosition.sub(positionWorld);
-    const h = p.y.add(170).div(430).saturate(),
-      slope = n.y.oneMinus().saturate();
-    const broad = noise(p.mul(vec3(0.012, 0.04, 0.012))).toVar();
-    const fine = noise(
-      vec3(p.xz.mul(0.021), p.y.mul(0.018).add(time.mul(0.025))),
+    const view = cameraPosition.sub(positionWorld),
+      dist = view.length();
+    const a = texture(noise, p.xz.mul(0.00121)).toVar();
+    const b = texture(noise, p.xz.mul(0.007).add(p.yy.mul(0.002))).toVar();
+    const sun = n.dot(vec3(-0.51, 0.72, 0.47).normalize()).max(0);
+    const slope = n.y.oneMinus().saturate();
+    const ridge = smoothstep(0.12, 0.48, slope.add(b.g.sub(0.49).mul(0.18)));
+    const high = smoothstep(180, 610, p.y.add(a.r.mul(100)));
+    const valley = mix(
+      vec3(0.25, 0.365, 0.2),
+      climate,
+      a.r.mul(0.9).add(b.g.sub(0.49).mul(0.28)).saturate(),
     );
-    const s = p.x.mul(0.0018).sub(p.z.mul(0.00396)).sin().mul(12).add(33);
-    const w = smoothstep(0, 1, p.y.add(broad.mul(16)).add(70).div(s).fract());
-    const ridge = smoothstep(0.035, 0.18, w.min(w.oneMinus()));
-    const parcel = smoothstep(
-      0.78,
-      0.96,
-      p.x.mul(0.0095).sin().mul(p.z.mul(0.007).sin()),
+    let c = mix(attribute("color", "vec3"), valley, 0.56);
+    c = mix(c, vec3(0.66, 0.55, 0.41), smoothstep(0.53, 0.86, a.g).mul(0.26));
+    c = mix(
+      c,
+      mix(vec3(0.335, 0.347, 0.313), vec3(0.755, 0.685, 0.534), b.r),
+      ridge.mul(0.78),
     );
-    const farm = parcel
-      .mul(smoothstep(0.08, 0.42, slope).oneMinus())
-      .mul(smoothstep(0.24, 0.58, h))
-      .mul(smoothstep(0.74, 0.88, h).oneMinus());
-    const bit = vec3(p.xzx.mul(0.18).floor())
-      .mul(vec3(0.1031, 0.11369, 0.13787))
-      .fract()
-      .toVar();
-    const v = bit.add(bit.dot(bit.yzx.add(19.19)));
-    const grain = v.x.add(v.y).mul(v.z).fract().sub(0.5).mul(0.028);
-    let c = mix(
-      attribute("color", "vec3"),
-      vec3(0.2, 0.34, 0.25),
-      broad.mul(0.18),
+    c = mix(
+      c,
+      vec3(0.915, 0.913, 0.842),
+      smoothstep(0.6, 0.91, high.add(snow).add(a.g.sub(0.52).mul(0.34)))
+        .mul(n.y.max(0.25))
+        .mul(0.9),
     );
-    c = mix(c, vec3(0.66, 0.6, 0.39), farm.mul(0.26));
-    c = mix(c, vec3(0.53, 0.48, 0.37), slope.mul(0.24));
-    c = mix(c, vec3(0.74, 0.68, 0.52), smoothstep(0.62, 0.94, h).mul(0.24));
-    c = c.mul(ridge.mul(0.3).add(0.82)).add(grain).add(fine.mul(0.032));
-    const sun = n.dot(vec3(0.5, 0.6, 0.48).normalize()).max(0);
-    const light = vec3(0.62, 0.7, 0.63)
-      .mul(n.y.mul(0.36).add(0.5))
-      .add(vec3(1, 0.95, 0.8).mul(sun.mul(1.28).add(sun.pow(6).mul(0.16))));
-    const rim = view.normalize().dot(n).saturate().oneMinus().pow(2);
+    const occlusion = a.g.mul(0.29).add(0.88);
+    const ambient = vec3(0.49, 0.56, 0.57).mul(n.y.mul(0.27).add(0.72));
+    const illumination = ambient.add(vec3(1, 0.895, 0.72).mul(sun.mul(0.74)));
+    const cloud = smoothstep(
+      0.46,
+      0.74,
+      texture(noise, p.xz.mul(0.00031).add(time.mul(0.00073))).r,
+    );
     c = c
-      .mul(light)
-      .mul(1.08)
-      .add(
-        vec3(0.09, 0.11, 0.09)
-          .mul(rim)
-          .mul(smoothstep(0.35, 0.95, h)),
-      );
-    // Retain the valley shader at survey distance. Add indirect sky fill
-    // where formations and hoof contact would disappear on dark slopes.
-    const localLight = smoothstep(16, 44, view.length()).oneMinus();
-    c = c.add(vec3(0.135, 0.124, 0.07).mul(localLight).mul(n.y.max(0.4)));
-    const mist = view
-      .length()
-      .mul(-unit * fog)
-      .exp()
-      .oneMinus()
-      .pow(2)
-      .min(0.82);
-    return sRGBTransferEOTF(
-      mix(c, uniform(legacy.uniforms.fogColor.value), mist).max(0),
-    );
+      .mul(illumination)
+      .mul(occlusion)
+      .mul(cloud.mul(-0.16).add(1.05))
+      .add(b.b.sub(0.5).mul(0.054))
+      .add(b.g.sub(0.5).mul(0.087));
+    const lightRim = view.normalize().dot(n).saturate().oneMinus().pow(2);
+    c = c.add(vec3(0.141, 0.112, 0.071).mul(lightRim).mul(high));
+    const near = smoothstep(2, 48, dist).oneMinus();
+    c = c.add(vec3(0.057, 0.054, 0.035).mul(near));
+    const haze = smoothstep(30, 210, dist).mul(0.70);
+    return sRGBTransferEOTF(mix(c, vec3(0.708, 0.789, 0.791), haze).saturate());
   })();
-  // Original tiled turbulence by David Hoskins and joltz0r.
   water.side = DoubleSide;
   water.colorNode = Fn(() => {
-    const p = uv()
-        .fract()
-        .mul(2 * Math.PI)
-        .sub(250)
-        .toVar(),
-      i = p.toVar();
-    const c = float(1).toVar();
-    for (let k = 1; k <= 5; k++) {
-      const t = time
-        .mul(0.5)
-        .add(23)
-        .mul(1 - 3.5 / k);
-      i.assign(
-        p.add(
-          vec2(
-            t.sub(i.x).cos().add(t.add(i.y).sin()),
-            t.sub(i.y).sin().add(t.add(i.x).cos()),
-          ),
-        ),
-      );
-      const d = vec2(i.x.add(t).sin(), i.y.add(t).cos());
-      c.addAssign(p.mul(0.005).div(d).length().reciprocal());
-    }
+    const p = positionWorld,
+      v = cameraPosition.sub(p);
+    const t = time.mul(0.017);
+    const ripple = texture(
+      noise,
+      p.xz.mul(vec2(0.053, 0.121)).add(vec2(t, t.mul(0.6))),
+    ).g;
+    const chop = texture(
+      noise,
+      p.zx.mul(vec2(0.29, 0.095)).sub(vec2(t.mul(1.3), t)),
+    ).r;
+    const swell = texture(noise, p.xz.mul(0.043).add(t.mul(0.16))).r;
+    const rim = v.normalize().y.abs().oneMinus().pow(2);
+    const glint = smoothstep(0.645, 0.83, chop.mul(0.64).add(ripple.mul(0.36)));
+    const base = mix(
+      vec3(0.089, 0.311, 0.363),
+      vec3(0.302, 0.692, 0.636),
+      swell,
+    );
+    let c = base
+      .add(chop.sub(0.5).mul(0.079))
+      .add(vec3(0.62, 0.6, 0.48).mul(glint));
+    c = mix(c, vec3(0.757, 0.84, 0.829), rim.mul(0.39));
+    const distant = smoothstep(50, 237, v.length()).mul(0.6);
     return sRGBTransferEOTF(
-      vec3(0, 0.35, 0.5)
-        .add(c.div(5).pow(1.4).sub(1.17).abs().pow(8))
-        .saturate(),
+      mix(c, vec3(0.715, 0.797, 0.809), distant).saturate(),
     );
   })();
-  return { soil, water, time };
+  return {
+    soil,
+    water,
+    time,
+    region(profile) {
+      if (!profile) return;
+      climate.value.setHex(profile.hue, "srgb-linear");
+      snow.value = profile.field === "alpine" ? 0.42 : 0;
+    },
+  };
 }

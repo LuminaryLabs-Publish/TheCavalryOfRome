@@ -1,3 +1,5 @@
+import {bearingsUI,missionPanel,staffPanel,workPanel,results} from "./dispatch-ui.mjs";
+import {reserveAvailable,projects} from "./eagles.mjs";
 import {placementOp} from "./valley-space.mjs";
 import {standardOf,standardName,lossesFor} from "./logistics.mjs";
 import {rideSlot} from "./riding.mjs";
@@ -74,6 +76,7 @@ const roman = [
 ];
 const settings = {
   fast: false,
+  captions: true,
   night: false,
   ambience: true,
   musicVolume: 0.55,
@@ -397,6 +400,7 @@ function quarters() {
       provinceButton(s,map) +
       block("Recruit", '<div class="roster">' + hire + "</div>") +
       block("Survivors", troops || "<p>Recruit before you march.</p>") +
+      staffPanel(s,map,btn,block,officer,capacity)+
       "<p>Rest for 3 supply, up to 2 strength per formation, 5 morale and " +
       (5 + s.held.length) +
       " denarii.</p>" +
@@ -441,6 +445,10 @@ async function finishRide(intent,site,carry){
   }
   if(s.frontier?.outcome){report();return;}
   if(site!==undefined && s.target!==site)await act({type:"inspect",i:site});
+  if(intent==="scout"&&route(s,site)==="Open"){
+    await act({type:"survey",site,range:carry.range});
+    intel();return;
+  }
   if(intent==="march" && route(s,site)==="Open" && s.target===site && s.supply&&s.roster.length){
     await act({type:"march"});
     if(s.phase==="battle"){
@@ -452,14 +460,14 @@ async function finishRide(intent,site,carry){
 function contactId(st){
  return JSON.stringify([st.chapter,st.target,st.day,st.frontier?.seed,st.frontier?.serial]);
 }
-let scoutReport="";
+let scoutReport="",survey,dispatch;
 function intel() {
   const p = map.sites[s.target],
     open = route(s, s.target) === "Open",
     order = theaterOrder(s);
   modal(
     p.name + " · " + traits[p.kind],
-    scoutReport+"<p>" +
+    scoutReport+missionPanel(s,map,dispatch,survey,btn,block,canRide())+"<p>" +
       (open
         ? "Win " +
           benefits[p.kind] +
@@ -666,6 +674,8 @@ function unitInfo() {
       " range · " +
       st.attack +
       " attack</p>" +
+      (s.session.writ?"<p>Field distinction · "+esc(dispatch.text)+"</p>":"")+
+      (reserveAvailable(s,u.id)?btn("relief","Call the reserve · 1 Command / 1 campaign supply<small>Restore up to 2 strength, 12 morale and clear 2 fatigue. Once per battle.</small>"):"")+
       fieldBrief(b,u) + routeList() +
       block(
         "Latest orders",
@@ -837,6 +847,7 @@ function report() {
           : "Your survivors returned to camp. Review your strength before marching again.") +
         "</p>" +
         (losses ? block("Lost standards",esc(losses)) : "") +
+        results(s,map,block) +
         provinceReport(s,map) +
         (r.councilEffect ? block("War council", esc(r.councilEffect)) : "") +
         (r.objective ? block("Theater order", esc(r.objective)) : "") +
@@ -883,6 +894,7 @@ function report() {
     modal(
       "Triumph in Rome",
       triumph(s, roman) +
+      "<p>"+s.record.filter(a=>a.citation).length+" field distinctions · "+s.roster.filter(a=>a.wins>=3).length+" veteran standards return.</p>" +
         "<p>" +
         map.ending +
         "</p>" +
@@ -1036,7 +1048,7 @@ function atlas() {
 function manual() {
   modal(
     "Field manual",
-    "<h3>Survey the valley</h3><p>Drag or use WASD to travel. Right-drag or Shift-drag to turn and tilt. Pinch to zoom. Use Q and E to orbit before battle. Atlas (C) locates any province. The compass resets your view.</p><h3>Ride the world</h3><p>Press R or choose Ride to resume scouting. To start at a different province open its flag and select Ride from there. Use WASD, arrows or the touch stick. Drag to orbit and scroll to zoom. C opens the riding atlas, N cycles local waypoints, F turns toward the bearing, Shift gallops and Escape returns. A scouting ride is free. Choose Engage near an open site to spend a march. Other theaters can be scouted before their chapter. After a frontier settlement, ride to a marked border road and confirm the crossing to open a new war.</p><h3>Read the land</h3><p>Open a standard for its terrain and orders. A steep ascent costs movement. Forests and crests can block a shot. Use a Screen to scout, a Line to hold and a Wedge on clear ground. Check a formation for fatigue and support. Tap the march or press Space to skip the ride.</p><h3>Govern a province</h3><p>In Camp, open Provinces to see routes and stocks. Post a patrol, repair a road or negotiate passage. Convoys advance at dawn. Open a capital’s flag before marching to choose siege terms.</p><h3>Beyond Rome</h3><p>Finish the story to carry veterans beyond Rome or begin a separate expedition from the title. Complete public works or seize key towns to negotiate. Win, settle or lose the war, then choose a border road. Retire through the frontier orders.</p><h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry gains +2 on a clear two-step run into a forward target. Steep climbs, tight turns, woods and fatigue can spoil it. Open a formation for supply and visibility. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. In 3D, use the crosshair or press I for a close view of the selected province or formation. Repeat to return to the overview. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
+    "<h3>Your first campaign</h3><p>Choose Tibur for supplies or Fidenae for coin. Select the same road twice to inspect it. On horseback press V near an open standard to scout. Choose a wing for the cavalry. In battle select an allied formation, then a diamond to move or swords to strike. From round two, an injured formation can call the reserve once per battle for 1 Command and 1 campaign supply.</p><p>Visit Camp to construct buildings, appoint veterans, and offer prisoner terms. Open a province to choose an optional field distinction.</p><h3>Survey the valley</h3><p>Drag or use WASD to travel. Right-drag or Shift-drag to turn and tilt. Pinch to zoom. Use Q and E to orbit before battle. Atlas (C) locates any province. The compass resets your view.</p><h3>Ride the world</h3><p>Press R or choose Ride to resume scouting. To start at a different province open its flag and select Ride from there. Use WASD, arrows or the touch stick. Drag to orbit and scroll to zoom. C opens the riding atlas, N cycles local waypoints, F turns toward the bearing, Shift gallops and Escape returns. A scouting ride is free. Choose Engage near an open site to spend a march. Other theaters can be scouted before their chapter. After a frontier settlement, ride to a marked border road and confirm the crossing to open a new war.</p><h3>Read the land</h3><p>Open a standard for its terrain and orders. A steep ascent costs movement. Forests and crests can block a shot. Use a Screen to scout, a Line to hold and a Wedge on clear ground. Check a formation for fatigue and support. Tap the march or press Space to skip the ride.</p><h3>Govern a province</h3><p>In Camp, open Provinces to see routes and stocks. Post a patrol, repair a road or negotiate passage. Convoys advance at dawn. Open a capital’s flag before marching to choose siege terms.</p><h3>Beyond Rome</h3><p>Finish the story to carry veterans beyond Rome or begin a separate expedition from the title. Complete public works or seize key towns to negotiate. Win, settle or lose the war, then choose a border road. Retire through the frontier orders.</p><h3>Secure the road</h3><p>Before your first march in each theater, open War council to choose an optional standing order. You can change it until your first battle.</p><p>Start in red. Choose a gold-marked neighbor and march. Take the required number of provinces and a road to the star to attack the capital. Every third day a rival moves one reserve to a frontier. Time and morale run out. Rest for supplies, coin and healing. Survivors earn an extra strength slot after three and eight victories. Veterans recover one strength per victory. A destroyed formation loses that experience.</p><h3>Win the engagement</h3><p>C marks cavalry, L marks legions and S marks skirmishers. Open your formation name for its full list of routes and strike forecasts. Their numbers show remaining strength. Select a red unit. Diamonds show legal moves. The chevrons mark rides long enough for a charge. Hover a destination or focus it to preview your route. The bar under each unit shows its remaining strength. A red ring means an enemy is in range. Spend 1 Command to move and 2 to attack. You can do each once per formation. Cavalry gains +2 on a clear two-step run into a forward target. Steep climbs, tight turns, woods and fatigue can spoil it. Open a formation for supply and visibility. Skirmishers shoot two cells. Woods slow movement and block shots. Rocks and water block the path.</p><p>Play one doctrine each turn. Rally spends 1 Command to restore morale. Surge spends 2 Momentum for 1 Command. Delegate chooses one legal order, including ending the turn. At round 20 the stronger remaining army wins. A tie leaves the defender in control.</p><h3>Controls</h3><p>Drag to pan. Scroll or use + and − to zoom. In 3D, use the crosshair or press I for a close view of the selected province or formation. Repeat to return to the overview. Arrow keys move between focused provinces. Tab and Enter activate map markers and orders. N selects the next formation. E ends the turn. Escape closes this panel.</p>" +
       btn("back", "Return to command", "primary"),
   );
 }
@@ -1049,6 +1061,7 @@ function options() {
     ["detail", "High detail and shadows"],
     ["motion", "Camera and weather motion"],
     ["fast", "Fast orders"],
+    ["captions", "Battle captions"],
   ];
   modal(
     "Settings",
@@ -1077,6 +1090,8 @@ function options() {
       '<p class="minor">' +
       scene.stats().provider +
       " · Autosaves stay in this browser.</p>" +
+      (!atTitle&&s.frontier?btn("border-export","Export expedition"):
+        ((!atTitle||readSave(storage).state?btn("storyexport","Export story checkpoint"):"")+btn("storyimport","Restore story file"))) +
       (atTitle ? "" : btn("confirm", "New campaign")) +
       '<div class="licenses"><a href="./multiplayer/index.html">Standalone multiplayer</a><a href="./legacy.html">Legacy campaign</a></div>',
   );
@@ -1172,10 +1187,12 @@ async function paint(events = []) {
   const pickBefore = document.activeElement?.dataset.pick,
     prior = document.activeElement?.dataset.ui,
     offset = panel.scrollTop;
-  scoutReport=fieldSurvey(await game.scout());
+  [survey,dispatch]=await Promise.all([game.scout(),game.dispatch()]);
+  scoutReport=fieldSurvey(survey);
   status();
   scene.preview?.([]);
   panel.innerHTML = b ? tactics() : strategic();
+  bearingsUI($("roads"),s,map,dispatch,u);
   for (const [i, option] of panel.querySelectorAll(".group button").entries())
     option.setAttribute("aria-pressed", String(i === s.stance));
   try {
@@ -1218,7 +1235,7 @@ async function act(a) {
   try {
     const prior = s;
     s = await game.command(a);
-    if(a.type==="new"||a.type==="frontier-new"||a.type==="retry"){
+    if(a.type==="new"||a.type==="frontier-new"||a.type==="retry"||a.imported){
       try{storage?.removeItem(rideSlot(s));storage?.removeItem(rideSlot(s)+".contact")}catch{}
     }
     if (s.phase !== prior.phase) {
@@ -1247,6 +1264,7 @@ async function act(a) {
           ) ?? []);
     const hits = recent.filter((e) => e.damage);
     const cue = {
+      reinforce:"horn",appoint:"standard",survey:"page",approach:"march",exchange:"rally",build:"coin",pledge:"card",
       council: "standard",
       inspect: "standard",
       formation: "click",
@@ -1264,7 +1282,7 @@ async function act(a) {
     if (s.phase === "report") sound.play(s.report.win ? "win" : "defeat");
     else if (cue) sound.play(cue);
     if(a.type==="march" && scene.march) {
-      try {await scene.march(prior);}
+      try {await scene.march(prior,s);}
       catch(e) {console.warn("March view interrupted",e);}
     }
     await paint(recent);
@@ -1278,6 +1296,10 @@ async function act(a) {
       note(council(s).active?.effect || "Standing order revoked");
       root.querySelector('[data-ui="plans"]')?.focus({ preventScroll: true });
     }
+    if(a.type==="build")note(projects[a.kind]+" completed at "+map.names[a.i]);
+    if(a.type==="reinforce")note("Reserve arrived · 1 supply spent");
+    if(a.type==="appoint")note(s.staff.legate?"Command assigned":"Officer relieved");
+    if(a.type==="exchange")note(a.choice==="release"?"Prisoner released":"A soldier returned to the ranks");
     if (a.type === "recruit") note(names[a.rank] + " recruited");
     if(a.type==="province") note("Provincial order issued · "+map.sites[a.i].name);
     if (a.type === "rest" && s.phase === "map")
@@ -1289,7 +1311,9 @@ async function act(a) {
         if(resume&&!prior.report.win&&canRide()&&!s.frontier?.outcome)setTimeout(()=>{if(!atTitle&&!sheet.open)startRide()},0);
       }catch{}
     }
-    if (hits.length && b) note(hits.map(eventSummary).join(" · "));
+    if(settings.captions&&b&&a.type==="march"&&s.session.wing)
+      note("Cavalry deployed on the "+(s.session.wing===1?"left":"right"));
+    if (settings.captions&&hits.length && b) note(hits.map(eventSummary).join(" · "));
     else if (a.type === "end-turn" && b)
       note("Round " + b.turn + " · your command");
   } catch (err) {
@@ -1338,7 +1362,31 @@ async function pick(id) {
 function action(id) {
   if (!id || locked || roaming) return;
   sound.unlock();
-  if(frontierUI.action(id,s,{modal,btn,act,storage,readSave,validate,note,scoutReport}))return;
+  if(id==="storyexport"){
+    const story=atTitle?readSave(storage).state:s;
+    if(story&&!story.frontier)frontierUI.download(story);
+    return;
+  }
+  if(id==="storyimport")return frontierUI.offerFile({validate,btn,modal,act},true);
+  if(id==="relief"&&b&&u)return act({type:"reinforce",id:u.id});
+  const [order,index,more]=id.split("-");
+  if(s.phase==="map"&&!atTitle){
+    if(id==="allroads")return atlas();
+    if(id==="commitwing")return act({type:"march"});
+    if(order==="road"){
+      if(s.target===+index){scene.locate?.(s.target);return intel();}
+      return pick(+index).then(()=>{if(s.target===+index)scene.locate?.(+index)});
+    }
+    if(order==="wing"||order==="writ"){
+      return act(order==="wing"?{type:"approach",lane:+index}:{type:"pledge"}).then(()=>{if(s.phase==="map")intel()});
+    }
+    if(order==="staff")return quarters();
+    if(order==="manage")return modal("Engineer corps",workPanel(s,map,+index,btn,block)+btn("staff","Return to camp"));
+    if(order==="works")return act({type:"build",i:+index,kind:+more});
+    if(order==="terms")return act({type:"exchange",choice:index});
+    if(order==="legate")return act({type:"appoint",id:s.roster[+index]?.id});
+  }
+  if(frontierUI.action(id,s,{modal,btn,act,storage,readSave,validate,note,scoutReport,mission:()=>missionPanel(s,map,dispatch,survey,btn,block,canRide())}))return;
   if(provinceAction(id,s,map,modal,act)) return;
   const [cmd, arg] = id.split("-");
   if (
@@ -1459,7 +1507,7 @@ function action(id) {
 async function boot() {
   const docs = {};
   await Promise.all(
-    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege", "routes", "aftermath", "frontier","roam","range","valley"].map(async (name) => {
+    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege", "routes", "aftermath", "frontier","roam","range","valley","eagles"].map(async (name) => {
       const res = await fetch(new URL(name + ".nexus", import.meta.url));
       if (!res.ok) throw Error("Missing " + name + " factory");
       docs[name] = await res.json();

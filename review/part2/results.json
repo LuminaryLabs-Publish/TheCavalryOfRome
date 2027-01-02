@@ -1,0 +1,506 @@
+{
+  "status": "Local sandbox only. No GitHub or deployment changes.",
+  "baseline": "51a0f93e186c2133d55b71adfe519dce5fb669f6",
+  "application": {
+    "files": 217,
+    "localExportIdentical": true,
+    "digestMethod": "SHA-256 of sorted application-relative file paths, each followed by NUL and its raw SHA-256 digest. Excludes .github.",
+    "sha256": "b5fb22f44b5c8053fbf725f0ce44cb00bc1d2cf5997412be9a5ae7ba1a1b2540"
+  },
+  "node": {
+    "version": "v24.24.0",
+    "tests": 201,
+    "pass": 201,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "terrain": {
+    "originalRevision": "7db5c16f",
+    "geometryBeforePlacementIdentical": true,
+    "originalBufferHashes": {
+      "index": "abae43b7c3288a7ae4b0b6e79eef793235d71d027cd2ffd51e094aa17459e031",
+      "position": "7d3d34a616c9247245476b41307db8647da8d3782215ccddaecf054888498507",
+      "normal": "d8f043e8860c27bb38556caa8b5bef10781f34812743e796b8fb1733777b9f20",
+      "color": "8311b997e7e401dc6d1527eee532192836b682bdd79db477ac4cdf3be9839940"
+    },
+    "runtimeSurvey": {
+      "centers": 7320,
+      "bridges": 129,
+      "maxGap": 0.006480000000000055,
+      "overlaps": [],
+      "seam": {
+        "x": 51.5,
+        "z": 47.4,
+        "to": "1/0"
+      }
+    },
+    "groundCheck": {
+      "sites": 120,
+      "cells": 7320,
+      "corners": 1920,
+      "maxGap": 2.220446049250313e-16,
+      "worst": {
+        "site": "Cures",
+        "model": "watch",
+        "dx": 0.47,
+        "dz": -0.47
+      }
+    }
+  },
+  "deploymentCombinations": {
+    "scope": "Synthetic access to 120 sites, three formations and two difficulties",
+    "unique": 720,
+    "orders": 1440,
+    "identicalReverse": 720,
+    "capitalDeployments": 144
+  },
+  "story": {
+    "execution": "Automated campaign API with normal progression. The traverse.mjs frontier argument runs the short Standard story route.",
+    "conquest": {
+      "mode": "conquest",
+      "retries": 1,
+      "chaptersRetried": {
+        "6": 1
+      },
+      "actions": 5798,
+      "battles": 120,
+      "citations": 0,
+      "prisoners": 11,
+      "won": 120,
+      "rounds": 775,
+      "capitals": 12,
+      "orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 4552
+    },
+    "veteran": {
+      "mode": "veteran",
+      "retries": 1,
+      "chaptersRetried": {
+        "9": 1
+      },
+      "actions": 4475,
+      "battles": 72,
+      "citations": 0,
+      "prisoners": 9,
+      "won": 72,
+      "rounds": 608,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        12
+      ],
+      "renown": 2658
+    },
+    "standard": {
+      "mode": "frontier",
+      "retries": 0,
+      "chaptersRetried": {},
+      "actions": 3538,
+      "battles": 72,
+      "citations": 0,
+      "prisoners": 5,
+      "won": 72,
+      "rounds": 508,
+      "capitals": 12,
+      "orders": [
+        2,
+        3,
+        5,
+        9,
+        10,
+        11,
+        12
+      ],
+      "renown": 2727
+    },
+    "optionalOrders": [
+      {
+        "mode": "conquest",
+        "retries": 1,
+        "chaptersRetried": {
+          "10": 1
+        },
+        "actions": 6071,
+        "battles": 120,
+        "citations": 104,
+        "prisoners": 14,
+        "won": 120,
+        "rounds": 787,
+        "capitals": 12,
+        "orders": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "renown": 6306,
+        "council": 0,
+        "councils": 12,
+        "councilReports": 16
+      },
+      {
+        "mode": "conquest",
+        "retries": 0,
+        "chaptersRetried": {},
+        "actions": 5466,
+        "battles": 120,
+        "citations": 104,
+        "prisoners": 5,
+        "won": 120,
+        "rounds": 758,
+        "capitals": 12,
+        "orders": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12
+        ],
+        "renown": 6395,
+        "council": 1,
+        "councils": 12,
+        "councilReports": 39
+      }
+    ]
+  },
+  "frontier": {
+    "seeds": 10000,
+    "signatures": 2475,
+    "maps": 12,
+    "retries": 0,
+    "crossings": 1000,
+    "maxWorkingSet": 49,
+    "maxBytes": 16721,
+    "campaigns": 100,
+    "orders": 12885,
+    "diplomacy": 40,
+    "capitals": 53,
+    "defeats": 7,
+    "battles": 297,
+    "turns": 10000
+  },
+  "browser": {
+    "environment": "Isolated Chromium profiles, software graphics and emulated phone viewport",
+    "sampledChapters": [
+      {
+        "chapter": 1,
+        "mountedRegion": "Italia",
+        "overlookAndBattle": "Tibur"
+      },
+      {
+        "chapter": 2,
+        "mountedRegion": "Sicilia",
+        "overlookAndBattle": "Tyndaris"
+      },
+      {
+        "chapter": 3,
+        "mountedRegion": "Hispania",
+        "overlookAndBattle": "Dertosa"
+      },
+      {
+        "chapter": 4,
+        "mountedRegion": "Alpes",
+        "overlookAndBattle": "Hasta"
+      },
+      {
+        "chapter": 5,
+        "mountedRegion": "Gallia",
+        "overlookAndBattle": "Matisco"
+      },
+      {
+        "chapter": 6,
+        "mountedRegion": "Germania",
+        "overlookAndBattle": "Novaesium"
+      },
+      {
+        "chapter": 7,
+        "mountedRegion": "Dacia",
+        "overlookAndBattle": "Tibiscum"
+      },
+      {
+        "chapter": 8,
+        "mountedRegion": "Thracia",
+        "overlookAndBattle": "Maroneia"
+      },
+      {
+        "chapter": 9,
+        "mountedRegion": "Asia Minor",
+        "overlookAndBattle": "Nicaea"
+      },
+      {
+        "chapter": 10,
+        "mountedRegion": "Syria",
+        "overlookAndBattle": "Seleucia"
+      },
+      {
+        "chapter": 11,
+        "mountedRegion": "Africa",
+        "overlookAndBattle": "Sabratha"
+      },
+      {
+        "chapter": 12,
+        "mountedRegion": "Latium",
+        "overlookAndBattle": "Portus"
+      }
+    ],
+    "webgl2": [
+      "Fresh Standard to Tibur, capture and reload",
+      "Camp, construction, recruit, scout, left wing, optional challenge, mid-battle resume, capture, story export and restore at 390x844",
+      "Pointer charge at Tibur, final strike in Rome, victory and credits using campaign checkpoints",
+      "Withdrawal and return to the saddle",
+      "Frontier treaty, sector crossing, mid-battle resume and retreat"
+    ],
+    "audioDecoded": 20,
+    "peakLiveParticles": 78,
+    "webgpuDeployment": {
+      "provider": "WebGPU",
+      "province": "Tibur",
+      "resolution": [
+        1600,
+        690
+      ],
+      "detailTier": 1,
+      "armyBases": [
+        4,
+        2
+      ],
+      "soldiers": 1084,
+      "reserves": 864,
+      "triangles": 994933,
+      "calls": 219
+    },
+    "simplifiedBoard": [
+      "Story, victory and credits from checkpoints",
+      "Separate Frontier slot, treaty, crossing, battle resume, retreat"
+    ]
+  },
+  "matchedViews": {
+    "overlook": {
+      "provider": "WebGL2",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        1280,
+        557
+      ],
+      "camera": [
+        10.689655172413794,
+        36.206896551724135,
+        81.03448275862068
+      ],
+      "site": [
+        20.746839080459765,
+        40.75603448275862
+      ],
+      "pitch": 0.72,
+      "yaw": 0.08,
+      "range": 54.91012771569332,
+      "before": {
+        "triangles": 1305757,
+        "calls": 511
+      },
+      "after": {
+        "triangles": 971437,
+        "calls": 539,
+        "soldiers": 0,
+        "reserves": 0
+      },
+      "triangleReductionPercent": 25.6
+    },
+    "riding": {
+      "provider": "WebGL2",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        1280,
+        720
+      ],
+      "camera": [
+        25.329642219770488,
+        1.954975561865918,
+        30.297880916712945
+      ],
+      "site": [
+        20.746839080459765,
+        40.75603448275862
+      ],
+      "pitch": 0.72,
+      "yaw": 0.08,
+      "range": 22,
+      "before": {
+        "triangles": 1424568,
+        "calls": 231
+      },
+      "after": {
+        "triangles": 1152648,
+        "calls": 243,
+        "soldiers": 0,
+        "reserves": 0
+      },
+      "triangleReductionPercent": 19.1
+    },
+    "battle": {
+      "provider": "WebGL2",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        1280,
+        552
+      ],
+      "camera": [
+        23.51966334081213,
+        13.51132807053941,
+        34.42833044553402
+      ],
+      "site": [
+        20.746839080459765,
+        40.75603448275862
+      ],
+      "pitch": 1.16,
+      "yaw": 2.728591593636859,
+      "range": 17.3,
+      "before": {
+        "triangles": 760417,
+        "calls": 135
+      },
+      "after": {
+        "triangles": 585965,
+        "calls": 143,
+        "soldiers": 506,
+        "reserves": 264
+      },
+      "triangleReductionPercent": 22.9
+    },
+    "captured": {
+      "provider": "WebGL2",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        1280,
+        557
+      ],
+      "camera": [
+        22.94049481753715,
+        25.354411913074546,
+        68.11820873575356
+      ],
+      "site": [
+        20.725265934190446,
+        74.76913887752586
+      ],
+      "pitch": 0.79,
+      "yaw": 0.08,
+      "range": 39,
+      "before": {
+        "triangles": 1239823,
+        "calls": 302
+      },
+      "after": {
+        "triangles": 929043,
+        "calls": 339,
+        "soldiers": 0,
+        "reserves": 0
+      },
+      "triangleReductionPercent": 25.1
+    },
+    "restored": {
+      "provider": "WebGL2",
+      "viewport": [
+        1280,
+        720
+      ],
+      "canvas": [
+        1280,
+        557
+      ],
+      "camera": [
+        10.689655172413794,
+        36.206896551724135,
+        81.03448275862068
+      ],
+      "site": [
+        20.725265934190446,
+        74.76913887752586
+      ],
+      "pitch": 0.72,
+      "yaw": 0.08,
+      "range": 54.91012771569332,
+      "before": {
+        "triangles": 1316437,
+        "calls": 523
+      },
+      "after": {
+        "triangles": 983551,
+        "calls": 552,
+        "soldiers": 0,
+        "reserves": 0
+      },
+      "triangleReductionPercent": 25.3
+    }
+  },
+  "limitations": [
+    "Visual soldiers and reserves are representations of formations.",
+    "Submitted triangle and call counts are not FPS measurements.",
+    "No physical device, real player campaign balance, thermal endurance or published URL testing of this candidate."
+  ],
+  "imageSha256": {
+    "after-battle.jpg": "ae6710caad4c4469b634b60b09c28c9f975d1e8ede39dce8d3498eb13e12d7d8",
+    "after-captured.jpg": "deaf0dd7dc69e6693919edb1a2a58a043cecac3e2f25337293b378fa040062f6",
+    "after-overlook.jpg": "76cdc8acde23f3d3e5664db61241e9f2770413af3026744cd5aa9dce2c6a2cd2",
+    "after-restored.jpg": "4de3cbd8431417e8ef025df039547dfc5e087a9d0e098cc3beaac3b0f23903a8",
+    "after-riding.jpg": "c13715bc301b01c633824e1805d25df73be528c790b11f29986cf725167c6b35",
+    "before-battle.jpg": "7341a1b32ff142c7034b0a5ad543b5743c2894ac37bbeffe3f5ba067712ae96b",
+    "before-captured.jpg": "f5217601c5fa61ff9ec224a35051a936dc135374e2f37783c2195bae599ed9bb",
+    "before-overlook.jpg": "f3b496ab607ed8087552be6eb5c5a43b9cfd6783a3a6b5e5b9dfcd40292700f2",
+    "before-restored.jpg": "65aa0e251acd3365c4b232dddef4e32a42a2cdbe6d7e418d514e261cf72bf703",
+    "before-riding.jpg": "ba5db5e3a28de40ecacdf97da39ed91e5c46617e7cab59fd3fc49255f2a8b764",
+    "frontier.jpg": "88904759099ec7f7653e58ba4d876c511e6502cb19fd5cbe721ba3e36e3d877c",
+    "left-wing.jpg": "8d44961fa2b2fdea4ba900f17d40c71bb1d898016a84d18011964ab03b2ab45b",
+    "march.jpg": "3acd2167f5d47fad5a538f780be5b4224481943ce9508e6c22d9d4d7401a6fcb",
+    "maroneia.jpg": "6703935ed2301b21fe2969f8a90360f862bc0a448622bf0469bb2821d3a50b7c",
+    "scouting.jpg": "63b84c709d14fa796501350d75f3dbf95d7f9645873f19d78bda6baf99c9605e",
+    "webgpu-deployment.jpg": "b1f32a193f0535d37995ee0346f4a46b3a50ca53331c51f4259ce728c9b2206b"
+  }
+}

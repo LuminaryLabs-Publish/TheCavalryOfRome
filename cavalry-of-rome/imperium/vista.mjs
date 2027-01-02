@@ -12,6 +12,7 @@ import { inkStudio, pigment } from "./ink.mjs";
 import { createObjectRegistryKit } from "../vendor/runtime.mjs";
 import { populate } from "./battalions.mjs";
 import { reliefGrid } from "./surfaces.mjs";
+import {ranksOnField, column, reserves, bastion} from "./cohorts.mjs";
 import * as T from "../vendor/graphics.mjs";
 import { height, groundContact } from "./atelier.mjs";
 import { point, key, route } from "./war.mjs";
@@ -245,7 +246,7 @@ export async function createVista(
   let building = false,
     terrainMode = false,
     marching = false;
-  let priorPhase;
+  let priorPhase, rankSettling=false, rankLayer, reliefCount=0, dispatch, activeClips=new Map();
   const held = new Set(),
     convoys = new T.Group();
   const offset = (x, z) => (g?.chart.land ? groundContact(g, x, z) - 0.058 : 0);
@@ -331,7 +332,9 @@ export async function createVista(
       view.updateProjectionMatrix();
       view.updateMatrixWorld();
     }
-    const fitted = terrainMode && !battle && markers.length;
+    // Move targets and formation badges share a projection. Keep their
+    // interactive centers separate even at small widths or on a steep bank.
+    const fitted = terrainMode && markers.length;
     const visible = [];
     const sizes = markers.map((m) => {
       const [x, y] = position(...m.at);
@@ -348,7 +351,7 @@ export async function createVista(
     let places;
     if (fitted) {
       const bounds = holder.getBoundingClientRect();
-      const reserved = [...holder.querySelectorAll("#key,.camera")].map(
+      const reserved = [...holder.querySelectorAll("#key,.camera,#roads:not(:empty)")].map(
         (el) => {
           const r = el.getBoundingClientRect();
           return {
@@ -392,7 +395,7 @@ export async function createVista(
           : devicePixelRatio,
         settings.detail ? 2 : 1,
         Math.sqrt(
-          8355840 / Math.max(1, holder.clientWidth * holder.clientHeight),
+          2880000 / Math.max(1, holder.clientWidth * holder.clientHeight),
         ),
       ) * skin,
     );
@@ -401,6 +404,7 @@ export async function createVista(
       particles.reset(scenery);
       city?.update(0);
       armies?.update(1e12);
+      rankLayer?.update(1e12);
       guard?.update(0);
       poseEnd = 0;
       pendingPose = 0;
@@ -430,6 +434,8 @@ export async function createVista(
   function deploy(things) {
     currentFormation = things;
     clear(formations);
+    rankLayer=terrainMode&&battle?ranksOnField(formations,battle,activeClips,(x,z)=>groundContact(g,x,z),dispatch,low||!settings.detail):null;
+    rankLayer?.update(settings.motion?performance.now():1e12);
     armies = populate(formations, models, things, surface, rig, {
       region: map.id,
       pen,
@@ -513,7 +519,9 @@ export async function createVista(
       models = engine.n.object.getSnapshot().objects;
       modelClimate = map.biome;
     }
-    const res = await layout.run({
+    const ready=arrival&&battle&&arrival.plan===s.session.battle.seed&&arrival.target===target?await arrival.task:null;
+    arrival=null;
+    const res = ready??await layout.run({
       request: {
         map,
         battle: battle
@@ -529,14 +537,17 @@ export async function createVista(
     rig = res.rig;
     if (terrainMode) {
       clear(convoys);
+      dispatch=await engine.n.campaign.dispatch(target);
       const result = await valley.mount(
         s,
         map,
         battle,
         res,
-        { ground: convoys, surface, rig, pen, particles },
+        { ground: convoys, surface, rig, pen, particles, dispatch },
         w / h,
       );
+      if(battle&&s.target===10)bastion(convoys,battle,(x,z)=>groundContact(g,x,z),dispatch);
+      reliefCount=battle?reserves(convoys,battle,(x,z)=>groundContact(g,x,z),dispatch,low||!settings.detail):0;
       map = result.map;
       scenery = result.scenery;
       traffic = result.traffic;
@@ -662,7 +673,8 @@ export async function createVista(
   }
   // Follow the actual adjacent road before descending to the tactical grid.
   // The order is already saved. Skipping this shot cannot spend a second day.
-  async function march(state) {
+  let arrival;
+  async function march(state,next) {
     if (
       !settings.motion ||
       settings.fast ||
@@ -672,6 +684,14 @@ export async function createVista(
       !models
     )
       return;
+    // Prepare the real encounter during the flight. Never advance the
+    // simulation or commit charges from a render callback.
+    const plan=next?.session?.battle.battle;
+    if(plan){
+      const target=state.target;
+      const original=engine.n.campaign.getMap();
+      arrival={plan:next.session.battle.seed,target,task:layout.run({request:{map:original,battle:{features:plan.features,target,...(plan.land?{land:plan.land}:{})}}}).catch(()=>null)};
+    }
     const target = map.sites[state.target];
     const source = state.held
       .slice()
@@ -686,7 +706,7 @@ export async function createVista(
     const ride = path.length > 9 ? path.slice(3, -3) : path;
 
     const at = performance.now(),
-      ms = clamp(ride.length * 19, 2400, 5500);
+      ms = clamp(ride.length * 20, 3000, 5500);
     const groundAt = (x, z) => groundContact(g, x, z) + 0.022;
     const company = state.roster.flatMap((unit, r) =>
       [-1, 0, 1].map((side) => {
@@ -719,8 +739,11 @@ export async function createVista(
       }),
     );
     const escort = new T.Group();
+    const columnAt=column(escort,state.roster,ride,groundAt,low||!settings.detail);
+    columnAt(0,at);
     valley.scene.add(escort);
     marching = true;
+    holder.classList.add("in-flight");
     let frame, timer, cleanup;
     const oldOpacity = labels.style.opacity;
     const oldStart = startTime;
@@ -754,9 +777,14 @@ export async function createVista(
         document.addEventListener("keydown", key, true);
         document.addEventListener("visibilitychange", skip);
         canvas.addEventListener("pointerdown", skip);
-        timer = setTimeout(skip, ms + 180);
+        // Avoid losing the entire procession while a slow device compiles
+        // its first scene. The player can still skip it immediately.
+        timer = setTimeout(skip, ms + 8500);
+        let nextStep=at+740, elapsed=0, prev=at;
         const advance = (now) => {
-          const t = clamp((now - at) / ms, 0, 1),
+          elapsed+=clamp(now-prev,0,270);
+          prev=now;
+          const t = clamp(elapsed / ms, 0, 1),
             p = t * t * (3 - 2 * t);
           const k = p * (ride.length - 1),
             j = Math.min(ride.length - 2, Math.floor(k)),
@@ -765,7 +793,12 @@ export async function createVista(
             z = ride[j][1] * (1 - f) + ride[j + 1][1] * f;
           valley.follow(x, z, p);
           labels.style.opacity = String(1 - Math.min(1, p * 3));
-          riders.update(now);
+          riders.update(at+elapsed);
+          columnAt(p,at+elapsed);
+          if(now>=nextStep&&p<0.92){
+            sound?.play?.("step",p-.5);
+            nextStep=now+690;
+          }
           sun.shadow.needsUpdate = true;
           redraw();
           if (t < 1 && settings.motion) frame = requestAnimationFrame(advance);
@@ -778,6 +811,7 @@ export async function createVista(
       startTime = oldStart;
       labels.style.opacity = oldOpacity;
       marching = false;
+      holder.classList.remove("in-flight");
       escort.removeFromParent();
       clear(escort);
     }
@@ -848,13 +882,14 @@ export async function createVista(
       (battle
         ? s.target
         : "map" +
-          (s.realm ? JSON.stringify([s.day, s.realm.log, s.held]) : ""));
+          (s.realm ? JSON.stringify([s.day, s.realm.log, s.held,s.staff?.works,s.realm.sites.map(t=>[t.stock,t.damage,t.repairDue])]) : ""));
     if (tag !== active) {
       active = tag;
       zoom = 1;
       pan = [0, 0];
       lastBattle = null;
       pendingPose = 0;
+      rankLayer=null;
       currentFormation = null;
       armyTag = "";
       peakParticles = 0;
@@ -958,6 +993,7 @@ export async function createVista(
           p.name + " · " + mode,
           p.i,
         );
+        if(s.staff?.sights&(1<<p.i))markers.at(-1).node.dataset.reviewed="true";
       }
     } else {
       for (const c of choices.moves ?? []) {
@@ -985,7 +1021,7 @@ export async function createVista(
           chosen ? 0xffda47 : target ? 0xff5126 : own ? 0xffc37d : 0x72d3ff,
         );
         marker(
-          [x, groundContact(g, x, z) + 0.077, z + 0.566],
+          [x, groundContact(g, x, z) + 0.061, z + 0.693],
           "squad " +
             u.side +
             (chosen ? " selected" : "") +
@@ -1004,11 +1040,12 @@ export async function createVista(
           "unit:" + u.id,
         );
       }
-      things.push(...unitsFor(battle, settings.motion ? clips : new Map()));
+      activeClips=settings.motion?clips:new Map();
+      things.push(...unitsFor(battle, activeClips));
       lastBattle = battle;
     }
     const keyTag =
-      tag + JSON.stringify(things.map((a) => [a.model, a.x, a.z, a.key]));
+      tag + JSON.stringify(battle?.units.map(u=>u.strength))+ JSON.stringify(things.map((a) => [a.model, a.x, a.z, a.key]));
     if (armyTag !== keyTag || clips.size) {
       armyTag = keyTag;
       deploy(things);
@@ -1042,18 +1079,18 @@ export async function createVista(
         farewell = actions.find((a) => a.kind === "rout");
       if (!alive(u) && !farewell) continue;
       const [x, z] = point(u);
-      for (const j of u.type === "heavy" ? [0] : [-1, 1])
+      for (const j of [0])
         units.push({
           actions,
           key: u.id + j,
           model: u.side + u.type,
           x: x + j * 0.252,
-          y: groundContact(g, x, z) + 0.132,
+          y: groundContact(g, x, z) + 0.012,
           walkHeight: g.chart.land
             ? (a, b) => groundContact(g, a, b) + 0.132
             : null,
           z,
-          scale: u.type === "heavy" ? 0.62 : 0.615,
+          scale: u.type === "heavy" ? 0.46 : 0.39,
           yaw: u.side === "attacker" ? Math.PI : 0,
           retired: farewell ? farewell.at + farewell.ms : 0,
         });
@@ -1090,12 +1127,13 @@ export async function createVista(
       } else if (valley.moving) redraw();
     }
     const playing = settings.motion && now < poseEnd;
+    if (document.querySelector("dialog[open]") && !dirty && !playing && !valley.moving && elapsed<220)return;
     if (
       !dirty &&
       (!settings.motion || elapsed < (playing ? 12 : low ? 31 : 15))
     )
       return;
-    if (last && settings.motion && elapsed > 0) {
+    if (last && settings.motion && elapsed > 0 && !document.querySelector("dialog[open]")) {
       recentMs = 0.9 * recentMs + 0.1 * Math.min(450, elapsed);
       samples = recentMs > 45 ? samples + 1 : 0;
       cool = recentMs < 36 ? cool + 1 : 0;
@@ -1139,6 +1177,8 @@ export async function createVista(
           ? Math.min(now, pendingPose + (settings.fast ? 105 : 210))
           : now;
         armies?.update(pose);
+        if(playing||pendingPose||rankSettling)rankLayer?.update(pose);
+        rankSettling=playing;
         pendingPose = 0;
       }
       if (!low || playing || now - settle > 115) {
@@ -1425,7 +1465,7 @@ export async function createVista(
       playModels: book?.play.size ?? 0,
       distantTrees: book?.far.size ?? 0,
       ...metrics,
-      ...(terrainMode ? { world: valley.stats() } : {}),
+      ...(terrainMode ? { world: valley.stats(), soldiers:(rankLayer?.count()??0)+reliefCount, reserves:reliefCount } : {}),
       ...(rider ? { screen: "ride", ride: rider.stats() } : {}),
     }),
   };

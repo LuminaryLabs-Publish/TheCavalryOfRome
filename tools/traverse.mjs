@@ -24,7 +24,7 @@ const choice = flag === undefined ? null : Number(flag.at(-1));
 const engine = await openGame({
   theater: read("theater"),
   field: read("field"),
-  ...Object.fromEntries(["landscape","routes","settlement","maneuver","siege","aftermath","frontier"].map(k=>[k,read(k)])),
+  ...Object.fromEntries(["landscape","routes","settlement","maneuver","siege","aftermath","frontier","eagles"].map(k=>[k,read(k)])),
 });
 const campaign = engine.n.campaign;
 const retryChoices = new Map();
@@ -69,6 +69,11 @@ while (state.phase !== "victory" && actions < 20000) {
     const capital = open.find(town => town.i === 10);
     const town = mode === "conquest" ? open[0] : capital || open.at(-1);
     await command("inspect", { i: town.i });
+    if(process.env.PLEDGE==="1"){
+      const brief=await campaign.dispatch();
+      assert.equal(brief.name,town.name);
+      await command("pledge");
+    }
     await command("march");
   } else if (state.phase === "battle") await command("delegate");
   else if (state.phase === "report") await command("ack");
@@ -107,6 +112,7 @@ console.log(
     chaptersRetried: Object.fromEntries(retryChoices),
     actions,
     battles: battles.length,
+    citations:battles.filter(b=>b.citation).length,prisoners:battles.reduce((total,b)=>total+(b.captives??0),0),
     won: won.length,
     rounds: battles.reduce((n, r) => n + r.rounds, 0),
     capitals: 12,

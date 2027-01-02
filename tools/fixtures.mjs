@@ -24,7 +24,7 @@ const load = (name) =>
       ),
     ),
   );
-const docs = Object.fromEntries(["field","theater","landscape","routes","settlement","maneuver","siege","aftermath","frontier"].map(k=>[k,load(k)]));
+const docs = Object.fromEntries(["field","theater","landscape","routes","settlement","maneuver","siege","aftermath","frontier","eagles"].map(k=>[k,load(k)]));
 const start = async (state) => (await openGame({ ...docs, state })).n.campaign;
 const button = (name) => '[data-ui="' + name + '"]';
 const pick = (name) => '[data-pick="' + name + '"]';

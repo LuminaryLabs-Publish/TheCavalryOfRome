@@ -14,7 +14,7 @@ function samples(line, step) {
   }
   return out;
 }
-function ribbon(positions, points, width, y) {
+export function ribbon(positions, points, width, y) {
   let last;
   for (let i = 0; i < points.length; i++) {
     const [x, z] = points[i],
@@ -40,7 +40,7 @@ function ribbon(positions, points, width, y) {
     last = pair;
   }
 }
-function sheet(group, positions, color, opacity = 1) {
+export function sheet(group, positions, color, opacity = 1) {
   if (!positions.length) return;
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
@@ -59,6 +59,22 @@ function sheet(group, positions, color, opacity = 1) {
 }
 export function grid(group, site, height) {
   const points = [];
+  // Keep the active crossings legible even when transparent district paths
+  // sort behind the slopes. Sample both banks and the center of the channel.
+  if(site.land.wet) {
+    const water=[],light=[];
+    const strip=(offset,width,out,raise)=>{
+      const path=Array.from({length:121},(_,i)=>toWorld(site,
+        -8.18+i*(16.36/120),offset+.045*Math.sin(.29*i)));
+      ribbon(out,path,i=>width*site.scale*Math.min(1,i/8,(120-i)/8),
+        (x,z)=>height(x,z)+raise*site.scale);
+    };
+    for(let j=-2;j<=2;j++)strip(j*.23,.12,water,.021);
+    strip(-.552,.019,light,.027);
+    strip(.552,.019,light,.027);
+    sheet(group,water,"#388c99",.96);
+    sheet(group,light,"#bce2d5",.8);
+  }
   for (const c of site.land.cells) {
     const corners = Array.from({ length: 7 }, (_, k) => {
       const a = ((k + 0.5) * Math.PI) / 3;
@@ -192,8 +208,8 @@ export function roadsFor(world, map, terrain) {
       line.map(([x, z]) => [x * 9, z * 9]),
       0.2,
     );
-  const trails = sheet(group, tracks, "#947146", 0.59);
-  const channels = sheet(group, streams, "#20748a", 0.9);
+  const trails = sheet(group, tracks, "#be9061", 0.65);
+  const channels = sheet(group, streams, "#42999b", 0.9);
   const crossings = sheet(group, decks, "#755539", 0.85);
   function deck(x, z) {
     let high = terrain.deck?.(x, z) ?? null;
@@ -212,7 +228,7 @@ export function roadsFor(world, map, terrain) {
     spanCount: spans.length,
     zoom(range) {
       const near = Math.min(1, Math.max(0, (41 - range) / 23));
-      if (trails) trails.opacity = 0.21 + 0.38 * near;
+      if (trails) trails.opacity = 0.28 + 0.45 * near;
       if (channels) channels.opacity = 0.11 + 0.78 * near;
       if (crossings) crossings.opacity = 0.58 + 0.32 * near;
     },

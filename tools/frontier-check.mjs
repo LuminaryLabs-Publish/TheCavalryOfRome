@@ -33,6 +33,7 @@ const docs = Object.fromEntries(
     "aftermath",
     "maneuver",
     "siege",
+    "eagles",
   ].map((name) => [name, load(name)]),
 );
 const engine = createEngine({ sequence: { operations: frontierOps } });

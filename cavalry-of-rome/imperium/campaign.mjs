@@ -1,3 +1,4 @@
+import {isScouted,dispatchOp,dispatchRequest,validStaff,staffOrder,deployStaff,reinforce,settleStaff,honor,supportDawn,transferOffice,recordFeats} from "./eagles.mjs";
 import {sectorAt} from "./frontier-map.mjs";
 import { rideOps } from "./riding.mjs";
 import {frontierOps,frontierCommand,frontierMap,validateFrontier} from "./frontier.mjs";
@@ -165,6 +166,9 @@ export function validate(s) {
     "Invalid chapter boundary",
   );
   if(s.frontier) validateFrontier(s);
+  check(validStaff(s) && [s.session?.writ,s.session?.relief,s.session?.crest,s.session?.doctrine,s.session?.charged,s.session?.impact].every(v=>v===undefined||typeof v==="boolean") &&
+    (s.session?.wing===undefined||[1,2].includes(s.session.wing)) &&
+    s.record.every(r=>(r.citation===undefined||r.citation===true)&&(r.captives===undefined||integer(r.captives,0,24))),"Invalid staff orders");
   check(validHistory(s.history),"Invalid campaign chronicle");
   check(validRealm(s),"Invalid provincial records");
   check(validMilitary(s),"Invalid military state");
@@ -312,7 +316,7 @@ function objectiveText(s) {
   const order = theaterOrder(s);
   return order.title + " · " + order.effect;
 }
-function closeBattle(s, map, events) {
+function closeBattle(s, map, events, order) {
   const previouslySecured = theaterOrder(s).complete;
   const cover = s.session.cover === true;
   const b = s.session.battle.battle,
@@ -331,6 +335,7 @@ function closeBattle(s, map, events) {
   const lost = before - s.roster.length;
   s.morale = Math.max(0, Math.min(100, s.morale + (win ? 5 : -21) - lost * 3));
   s.model = s.session.model;
+  const earned=honor(s,order,b,s.session.battle,win,lost);
   s.session = null;
   const old = s.gold;
   if (win) {
@@ -368,6 +373,7 @@ function closeBattle(s, map, events) {
     win,
     day: s.day,
   };
+  if(order || s.staff)settleStaff(s,b,earned);
   s.record.push(s.report);
   // Derive progress from confirmed captures, and resolve one-time rewards once.
   const secured = theaterOrder(s).complete;
@@ -470,7 +476,7 @@ const fail = (s) =>
   s.morale <= 0 ||
   s.day >= (s.difficulty === "veteran" ? 14 : 19) ||
   (!s.roster.length && s.gold < 17);
-async function apply(s, a, map, field, terrain, commandStaff, roads) {
+async function apply(s, a, map, field, terrain, commandStaff, roads, dispatch) {
   const action = a.type;
   if (action === "new") return begin(a.difficulty);
   if (action === "retry") {
@@ -495,10 +501,17 @@ async function apply(s, a, map, field, terrain, commandStaff, roads) {
     return retry;
   }
   if (s.phase === "battle") {
+    if(action==="reinforce"){reinforce(s,a.id);return s}
     const cmd = action === "delegate" ? advise(s.session.battle) : a;
     const prior = s.session.battle.sequence;
     await commandStaff.order(s,cmd);
+    // Optional distinctions invite a local counter to the regular commander's
+    // doctrine on alternate turns. Reuse the normal legal-order scorer.
+    const principal=s.session.battle.tactic;
+    const counter=s.session.writ && dispatch && cmd.type==="end-turn" && s.session.battle.battle.turn%2===0;
+    if(counter)s.session.battle.tactic=dispatch.counter;
     const res = await actCampaign(s.session, cmd);
+    if(counter && res.accepted)res.session.battle.tactic=principal;
     check(res.accepted, res.reason);
     s.session = res.session;
     const events = s.session.battle.events.filter((e) => e.seq > prior);
@@ -515,7 +528,8 @@ async function apply(s, a, map, field, terrain, commandStaff, roads) {
       )
     )
       s.session.cover = true;
-    if (board.outcome) closeBattle(s, map, events);
+    recordFeats(s.session,events);
+    if (board.outcome) closeBattle(s, map, events,dispatch);
     return s;
   }
   if (action === "ack" && s.phase === "report") {
@@ -532,6 +546,7 @@ async function apply(s, a, map, field, terrain, commandStaff, roads) {
   if (s.phase === "chapter" && action === "advance") {
     check(integer(a.perk, 0, 2), "Choose a legacy");
     s.perks[a.perk]++;
+    delete s.staff;
     s.chapter++;
     s.startFame = s.fame;
     s.held = [0];
@@ -547,6 +562,10 @@ async function apply(s, a, map, field, terrain, commandStaff, roads) {
   }
   check(s.phase === "map", "Order unavailable");
   switch (action) {
+    case "survey": case "approach": case "build": case "exchange": case "appoint": case "pledge":
+      check(!!dispatch,"Headquarters unavailable");
+      staffOrder(s,a,map);
+      break;
     case "council":
       chooseCouncil(s, a.i);
       break;
@@ -642,6 +661,7 @@ async function apply(s, a, map, field, terrain, commandStaff, roads) {
       }
       deployCouncil(s, t);
       await commandStaff.deploy(s);
+      deployStaff(s);
       s.phase = "battle";
       s.day++;
       s.supply--;
@@ -668,7 +688,7 @@ export const kit = (domain, createApi) =>
     stability: "candidate",
     createApi,
   });
-export async function openGame({ theater, field, roam, range, landscape, settlement, maneuver, siege, frontier, routes, aftermath, state, operations = [] }) {
+export async function openGame({ theater, field, roam, range, landscape, settlement, maneuver, siege, frontier, routes, aftermath, eagles, state, operations = [] }) {
   const engine = createEngine({
     sequence: {
       operations: [
@@ -685,6 +705,7 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
           ({ orders }) => ({ battle: encounter(orders) }),
         ),
         landscapeOp,
+        dispatchOp,
         ...frontierOps,
         ...logisticsOps,
         ...militaryOps,
@@ -703,6 +724,19 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
     towns = settlement && engine.n.sequence.prepare(settlement),
     terrain = landscape && engine.n.sequence.prepare(landscape),
     fields = engine.n.sequence.prepare(field);
+  const messenger = eagles && engine.n.sequence.prepare(eagles);
+  const briefs = new Map();
+  async function brief(map,i) {
+    if(!messenger) return null;
+    const request=dispatchRequest(map,i);
+    const key=JSON.stringify(request);
+    if(!briefs.has(key)){
+      const {order}=await messenger.run({request});
+      if(briefs.size>=64)briefs.clear();
+      briefs.set(key,order);
+    }
+    return clone(briefs.get(key));
+  }
   let current = restore(clone(state ?? begin())),
     world = current.frontier?frontierMap(current):(await maps.run({ chapter: current.chapter })).map,
     busy = false;
@@ -710,6 +744,7 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
     kit("campaign", () => ({
       getState: () => clone(current),
       getMap: () => clone(world),
+      dispatch: (i=current.target)=>brief(world,i),
       // Preview the same immutable factory inputs used at deployment. Nothing advances.
       async scout(){
         const s=current, map=world;
@@ -719,7 +754,9 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
           ...(s.frontier?{frontier:s.frontier}:{})}});
         const {land}=await terrain.run({request:{chapter:s.chapter,target:s.target,
           features:battle.board.featureCells,site:map.sites[s.target],frontier:map.frontier||null}});
-        return {...land,routes:(await roads.run({request:{land}})).route};
+        const garrison=isScouted(s)?battle.board.cells.filter(c=>c.side==="defender")
+          .map(({q,r,unitType:type})=>({q,r,type})):null;
+        return {...land,...(garrison?{garrison}:{}),routes:(await roads.run({request:{land}})).route};
       },
       async ridingGround(region=null){
         const s=current;
@@ -758,8 +795,12 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
         busy = true;
         try {
           const advance = async (s,order,map) => {
-            const n=order.type==="province"?s:await apply(s,order,map,fields,terrain,commandStaff,roads);
+            const n=order.type==="province"?s:await apply(s,order,map,fields,terrain,commandStaff,roads,await brief(map,s.target));
             await updateRealm(current,n,order,map,towns);
+            if(order.type==="advance")transferOffice(n,current);
+            if(current.phase==="map"&&n.day>current.day&&current.chapter===n.chapter&&n.staff){
+              for(let d=current.day;d<n.day;d++)supportDawn(n);
+            }
             if(ledger && current.phase==="battle" && n.phase==="report"){
               const world=n.frontier?.serial??0;
               const key=[world,n.chapter,n.target,n.report.day,n.record.length].join("/");
@@ -774,6 +815,7 @@ export async function openGame({ theater, field, roam, range, landscape, settlem
           };
           const next = await frontierCommand({state:clone(current),action:clone(a),world,apply:advance,
             fields,begin,restore,sequence:engine.n.sequence,document:frontier});
+          if(a.type==="frontier-cross"||(a.type==="frontier-new"&&a.inherit))transferOffice(next,current);
           validate(next);
           const nextWorld =
             next.frontier?frontierMap(next):!current.frontier && next.chapter === current.chapter
