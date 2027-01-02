@@ -46,6 +46,11 @@ test("the default entry and all twelve typed documents ship inside the static ro
   assert.doesNotMatch(html, /https?:\/\//);
   for (const file of [
     "imperium/style.css",
+    "imperium/opening.mjs",
+    "imperium/opening.webp",
+    "imperium/survey-loader.mjs",
+    "imperium/survey-worker.mjs",
+    "src/terrain-samples.mjs",
     "imperium/crest.svg",
     "imperium/march.mp3",
     "vendor/graphics.mjs",

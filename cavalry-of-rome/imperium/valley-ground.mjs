@@ -1,6 +1,7 @@
 import {visibleBatches} from "./valley-batches.mjs";
 import {coastline} from "./coast.mjs";
 import * as T from "../vendor/graphics.mjs";
+import { takeSurvey } from "./survey-loader.mjs";
 import { buildLandscape } from "../src/renderer.js";
 import { prepareWater } from "../src/water-safe-renderer.js";
 import { applyPropClearance } from "../src/prop-safe-renderer.js";
@@ -15,12 +16,12 @@ import { streamSurvey, waterways } from "./valley-mesh.mjs";
 import { roadsFor } from "./valley-roads.mjs";
 import { mapFor } from "./war.mjs";
 
-export function originalSurvey(renderer) {
+export function originalSurvey(renderer, samples = {}) {
   const raw = new T.Scene();
-  const atlas = buildLandscape(raw);
+  const atlas = buildLandscape(raw, samples);
   const settle = prepareWater(raw);
   applyPropClearance(raw);
-  applyVisualUpgrades(raw, renderer);
+  applyVisualUpgrades(raw, renderer, samples.slopes);
   settle();
   return { raw, atlas, settle };
 }
@@ -86,13 +87,14 @@ function groundInstances(atlas, terrain, sites, unit) {
     });
 }
 export async function storyGround(engine, docs, renderer) {
+  const samples = takeSurvey();
   const recipe = engine.n.sequence.prepare(docs.valley);
   const regions = [];
   for (let chapter = 0; chapter < 12; chapter++) {
     regions.push(await engine.n.campaign.ridingGround({ chapter }));
     if (chapter % 3 === 2) await new Promise((r) => requestAnimationFrame(r));
   }
-  const { raw, atlas } = originalSurvey(renderer);
+  const { raw, atlas } = originalSurvey(renderer, await samples);
   await new Promise(r=>requestAnimationFrame(r));
   const unit = regions[0].sites[1].land.unit;
   const { rivers, lakes } = atlas.water.userData;

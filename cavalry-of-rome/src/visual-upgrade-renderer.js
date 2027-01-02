@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { terrainHeight, biomeSlope } from "./terrain-samples.mjs";
 import { createRenderer as createArmyRenderer } from "./army-renderer.js";
 
 const THEATER_SCALE = 2.55;
@@ -26,20 +27,7 @@ const ROAD_MATERIAL_HEXES = new Set(["a8895a", "6d593d", "817666", "8b6842"]);
 
 function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
 function smoothstep(edge0, edge1, x) { const t = clamp((x - edge0) / (edge1 - edge0), 0, 1); return t * t * (3 - 2 * t); }
-function terrainHeight(x, z) {
-  const ridge = Math.sin(x * 0.0038) * 62 + Math.cos(z * 0.0031) * 58;
-  const farHills = Math.sin((x + z) * 0.00165) * 150;
-  const fineFold = Math.sin(x * 0.011 + z * 0.0045) * 19 + Math.cos(z * 0.009 - x * 0.0032) * 16;
-  const crag = Math.sin((x - z) * 0.018) * Math.cos((x + z) * 0.0085) * 11;
-  const foothillRibs = Math.sin(x * 0.026 + z * 0.013) * Math.sin(z * 0.017 - x * 0.006) * 9;
-  const erodedCuts = -18 * Math.max(0, Math.sin(x * 0.0065 + z * 0.013)) ** 2;
-  const terrace = Math.sin((ridge + farHills) * 0.18 + x * 0.002) * 5.5;
-  const valley = -165 * Math.exp(-((x + 215) ** 2) / 460000);
-  const riverCut = -74 * Math.exp(-((x + 205 + Math.sin(z * 0.0018) * 220) ** 2) / 115000);
-  const roadShelf = -18 * Math.exp(-(x ** 2) / 850000);
-  return ridge + farHills + fineFold + crag + foothillRibs + erodedCuts + terrace + valley + riverCut + roadShelf;
-}
-function terrainSlope(x, z) { return Math.abs(terrainHeight(x + 42, z) - terrainHeight(x - 42, z)) + Math.abs(terrainHeight(x, z + 42) - terrainHeight(x, z - 42)); }
+
 function terrainNoise(x, z) { return Math.sin(x * 0.0017 + z * 0.0023) * 0.5 + Math.cos(x * 0.0041 - z * 0.0019) * 0.32 + Math.sin((x + z) * 0.0061) * 0.18; }
 function ellipseMask(x, z, center, radiusX, radiusZ, rotation, inner = 0.58, outer = 1.12) {
   const cx = center[0] * THEATER_SCALE; const cz = center[1] * THEATER_SCALE;
@@ -50,18 +38,37 @@ function ellipseMask(x, z, center, radiusX, radiusZ, rotation, inner = 0.58, out
   const d = Math.sqrt((lx * lx) / (rx * rx) + (lz * lz) / (rz * rz));
   return 1 - smoothstep(inner, outer, d);
 }
-function biomeColor(x, z, height) {
+// Reuse the linear palette and four scratch colours across the entire grid.
+// The caller writes each result into the geometry before sampling again.
+const palette = {
+  grass: new THREE.Color("#536f38"),
+  ridge: new THREE.Color("#7a7458"),
+  shade: new THREE.Color("#293b28"),
+  sand: new THREE.Color("#b88645"),
+  gold: new THREE.Color("#d1ad68"),
+  dry: new THREE.Color("#6f5b3b"),
+  ice: new THREE.Color("#8fa198"),
+  frost: new THREE.Color("#d6ddd6"),
+  cold: new THREE.Color("#67716b"),
+  pine: new THREE.Color("#253f28"),
+  grove: new THREE.Color("#3f5b32"),
+  woods: new THREE.Color("#172618"),
+};
+const ink = {
+  base: new THREE.Color(), desertColor: new THREE.Color(),
+  tundraColor: new THREE.Color(), forestColor: new THREE.Color(),
+};
+function biomeColor(x, z, height, slope) {
   const n = terrainNoise(x, z);
-  const slope = terrainSlope(x, z);
   const heightT = clamp((height + 165) / 460, 0, 1);
-  const base = new THREE.Color("#536f38").lerp(new THREE.Color("#7a7458"), heightT * 0.55).lerp(new THREE.Color("#293b28"), clamp(slope * 0.012, 0, 0.42));
+  const base = ink.base.copy(palette.grass).lerp(palette.ridge, heightT * 0.55).lerp(palette.shade, clamp(slope * 0.012, 0, 0.42));
   const desert = Math.max(ellipseMask(x, z, [-260, -1960], 1900, 1180, -0.12), ellipseMask(x, z, [-2740, -1860], 1400, 840, 0.35), smoothstep(-2800, -4600, z));
   const tundra = Math.max(ellipseMask(x, z, [-880, 1850], 1720, 880, 0.24), ellipseMask(x, z, [-2260, 1360], 1180, 680, -0.38), smoothstep(4200, 6500, z) * 0.75, smoothstep(250, 430, height) * 0.65);
   const forest = Math.max(ellipseMask(x, z, [1420, 460], 1650, 1050, 0.22), ellipseMask(x, z, [2180, -1540], 1320, 860, -0.18), n > 0.24 ? 0.25 : 0);
-  const desertColor = new THREE.Color("#b88645").lerp(new THREE.Color("#d1ad68"), clamp(n * 0.7 + 0.5, 0, 1)).lerp(new THREE.Color("#6f5b3b"), clamp(slope * 0.016, 0, 0.35));
-  const tundraColor = new THREE.Color("#8fa198").lerp(new THREE.Color("#d6ddd6"), clamp(heightT * 0.75 + n * 0.14, 0, 1)).lerp(new THREE.Color("#67716b"), clamp(slope * 0.012, 0, 0.45));
-  const forestColor = new THREE.Color("#253f28").lerp(new THREE.Color("#3f5b32"), clamp(n * 0.65 + 0.45, 0, 1)).lerp(new THREE.Color("#172618"), clamp(slope * 0.012, 0, 0.35));
-  const color = base.clone();
+  const desertColor = ink.desertColor.copy(palette.sand).lerp(palette.gold, clamp(n * 0.7 + 0.5, 0, 1)).lerp(palette.dry, clamp(slope * 0.016, 0, 0.35));
+  const tundraColor = ink.tundraColor.copy(palette.ice).lerp(palette.frost, clamp(heightT * 0.75 + n * 0.14, 0, 1)).lerp(palette.cold, clamp(slope * 0.012, 0, 0.45));
+  const forestColor = ink.forestColor.copy(palette.pine).lerp(palette.grove, clamp(n * 0.65 + 0.45, 0, 1)).lerp(palette.woods, clamp(slope * 0.012, 0, 0.35));
+  const color = base;
   color.lerp(desertColor, clamp(desert * (1 - tundra * 0.45), 0, 0.86));
   color.lerp(forestColor, clamp(forest * (1 - desert * 0.65), 0, 0.72));
   color.lerp(tundraColor, clamp(tundra * (1 - desert * 0.2), 0, 0.82));
@@ -114,6 +121,8 @@ function carveTempleTerrain(scene, terrain) {
     const x = positions.getX(i); const z = positions.getZ(i);
     let y = positions.getY(i);
     for (const target of targets) {
+      const outer = target.radius + target.feather;
+      if (Math.abs(x - target.x) > outer || Math.abs(z - target.z) > outer) continue;
       const d = Math.hypot(x - target.x, z - target.z);
       if (d > target.radius + target.feather) continue;
       const flatT = 1 - smoothstep(target.radius, target.radius + target.feather, d);
@@ -126,7 +135,7 @@ function carveTempleTerrain(scene, terrain) {
   terrain.userData.templeTerrainCarved = true;
   scene.userData.templeTerrainCarveCount = targets.length;
 }
-function recolorTerrain(scene, terrain) {
+function recolorTerrain(scene, terrain, slopes) {
   if (!terrain || terrain.userData.terrainBiomeRecolored) return;
   const positions = terrain.geometry.attributes.position;
   let colors = terrain.geometry.attributes.color;
@@ -134,10 +143,9 @@ function recolorTerrain(scene, terrain) {
     colors = new THREE.Float32BufferAttribute(new Float32Array(positions.count * 3), 3);
     terrain.geometry.setAttribute("color", colors);
   }
-  const c = new THREE.Color();
   for (let i = 0; i < positions.count; i += 1) {
     const x = positions.getX(i); const z = positions.getZ(i); const y = positions.getY(i);
-    c.copy(biomeColor(x, z, y));
+    const c = biomeColor(x, z, y, slopes?.[i] ?? biomeSlope(x, z));
     colors.setXYZ(i, c.r, c.g, c.b);
   }
   colors.needsUpdate = true;
@@ -279,13 +287,13 @@ function addCorrectedBridges(scene) {
   scene.add(group);
   scene.userData.worldEncounterReplaceables?.push(group);
 }
-export function applyVisualUpgrades(scene, renderer) {
+export function applyVisualUpgrades(scene, renderer, slopes) {
   if (scene.userData.visualUpgradeAppliedTempleRoadPass) return;
   removeOldTerraceMeshes(scene);
   tuneFogAndLighting(scene, renderer.renderer ?? renderer);
   const terrain = findTerrain(scene);
   carveTempleTerrain(scene, terrain);
-  recolorTerrain(scene, terrain);
+  recolorTerrain(scene, terrain, slopes);
   applyCobblestoneRoads(scene);
   densifyLakeWater(findWaterSystem(scene));
   hideOldProvinceForceCircles(scene);

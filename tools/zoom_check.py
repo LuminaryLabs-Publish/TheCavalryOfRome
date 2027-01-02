@@ -33,7 +33,7 @@ def check():
             if missing:
                 page.route('**/meshes/play.nmb', lambda route: route.fulfill(body=b'incomplete',status=200))
             page.goto(url)
-            page.wait_for_function("window.GameHost && GameHost.stats().screen==='film'")
+            page.wait_for_function("window.GameHost && GameHost.stats().screen==='title'")
             return page
         def inspect(page, name, screen, tier):
             page.wait_for_function("([s,t])=>GameHost.stats().screen===s && GameHost.stats().detailTier===t",arg=[screen,tier])
@@ -48,7 +48,7 @@ def check():
         if "--download-only" not in sys.argv:
             chromium=launch()
             page = page_for(False)
-            inspect(page,'lookout','film',1)
+            assert page.evaluate("GameHost.stats().calls===0 && !!document.querySelector('#entry [data-ui=begin]')")
             def action(key):
                 page.locator('[data-ui="'+key+'"]:visible').first.click()
             action('begin')
@@ -73,6 +73,9 @@ def check():
             print("High detail and return to overview passed.",flush=True)
         chromium=launch()
         page=page_for(True)
+        page.locator('[data-ui=begin]').click()
+        page.locator('[data-ui=start-normal]').click()
+        page.wait_for_function("GameHost.stats().screen==='map'")
         stats=page.evaluate("GameHost.stats()")
         assert stats["provider"]=="WebGPU" and stats["playModels"]==0 and stats["triangles"]>1000
         assert not errors, errors

@@ -9,14 +9,16 @@ import {validate} from "./campaign.mjs";
 import { provinceButton, provinceReport, provinceAction } from "./settlement-view.mjs";
 import { fieldBrief, siegePanel } from "./maneuver.mjs";
 import { parchment, placeZ } from "./parchment.mjs";
-import { createSound } from "./sound.mjs";
+import {
+  btn, settings, storage, sound, showMenu, openSheet, difficulty,
+  handOverMenu, startupError, readFactories,
+} from "./opening.mjs";
 import {
   emblem,
   seal,
   smallBanner,
   esc,
   triumph,
-  titleArt,
 } from "./interface.mjs";
 import { theaterOrder } from "./war.mjs";
 import { council } from "./council.mjs";
@@ -74,24 +76,6 @@ const roman = [
   "XI",
   "XII",
 ];
-const settings = {
-  fast: false,
-  captions: true,
-  night: false,
-  ambience: true,
-  musicVolume: 0.55,
-  effectsVolume: 0.75,
-  ambienceVolume: 0.55,
-  motion: !matchMedia("(prefers-reduced-motion: reduce)").matches,
-  detail: innerWidth > 720,
-  music: true,
-  sound: true,
-};
-let storage;
-try {
-  storage = localStorage;
-  Object.assign(settings, JSON.parse(storage.getItem("rome.options")));
-} catch {}
 let game,
   engine,
   scene,
@@ -106,8 +90,6 @@ let game,
   hasSave = false,
   returnTo = "",
   timer;
-const sound = createSound(settings);
-const title = $("title");
 function syncScene(view = "") {
   const name =
     view ||
@@ -137,18 +119,6 @@ const note = (msg) => {
   $("notice").textContent = msg;
   timer = setTimeout(() => ($("notice").textContent = ""), 3100);
 };
-const btn = (id, label, cls = "", blocked = false, title = "") =>
-  '<button data-ui="' +
-  id +
-  '" class="' +
-  cls +
-  '" ' +
-  (blocked ? "disabled" : "") +
-  " " +
-  (title ? 'title="' + title + '"' : "") +
-  ">" +
-  label +
-  "</button>";
 const block = (head, content, cls = "") =>
   '<div class="block ' +
   cls +
@@ -689,22 +659,7 @@ function modal(name, content, closable = true, kind = "") {
   const prev = sheet.open ? sheet.dataset.kind : "";
   if (prev === "pause" && kind !== "pause") returnTo = "pause";
   if (kind === "pause") returnTo = "";
-  sheet.dataset.kind = kind;
-  sheet.dataset.closable = String(closable);
-  sheet.innerHTML =
-    row(
-      "<small>SPQR &nbsp; · &nbsp; " +
-        (atTitle ? "Rome" : map.region) +
-        "</small>",
-      closable ? btn("close", "Close " + emblem("close"), "link") : "",
-    ) +
-    '<h2 id="sheet-title">' +
-    name +
-    "</h2>" +
-    content;
-  if (!sheet.open) sheet.showModal();
-  sheet.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
-  sheet.scrollTop = 0;
+  openSheet(name, content, closable, kind, atTitle ? "Rome" : map.region);
   syncScene(
     kind === "credits"
       ? "credits"
@@ -775,50 +730,13 @@ function credits() {
   );
 }
 function newCampaign() {
-  modal(
-    hasSave ? "Start a new war?" : "The Sabine Road",
-    "<p>" +
-      (hasSave
-        ? "Selecting a difficulty replaces this campaign."
-        : theaters[0].brief) +
-      "</p>" +
-      btn(
-        "start-normal",
-        "Standard<small>18 days per theater</small>",
-        "primary",
-      ) +
-      btn("start-veteran", "Veteran<small>13 days and extra defenders</small>"),
-  );
+  difficulty(hasSave, modal);
 }
 function displayTitle(show) {
   atTitle = show;
   if (sheet.open) sheet.close();
   returnTo = "";
-  document.body.classList.toggle("at-title", show);
-  document.querySelector("main").inert = show;
-  title.hidden = !show;
-  title.innerHTML = show ? titleArt() : "";
-  if (show) {
-    $("entry").innerHTML =
-      (hasSave
-        ? btn("continue", "Continue" + emblem("arrow"), "start") +
-          '<span class="save">' +
-          map.region +
-          " · Day " +
-          s.day +
-          " · " +
-          (s.difficulty === "normal" ? "Standard" : "Veteran") +
-          "</span>"
-        : "") +
-      btn(
-        "begin",
-        "New campaign" + (hasSave ? "" : emblem("arrow")),
-        hasSave ? "" : "start",
-      ) +
-      btn("border-menu","Endless frontier") +
-      btn("settings", "Settings") +
-      btn("credits", "Credits");
-  }
+  showMenu(show, hasSave, s, map);
   scene.title?.(show);
   scene.resize();
   syncScene();
@@ -1505,25 +1423,13 @@ function action(id) {
     act({ type: cmd });
 }
 async function boot() {
-  const docs = {};
-  await Promise.all(
-    ["theater", "field", "atelier", "scenery", "effects", "landscape", "settlement", "maneuver", "siege", "routes", "aftermath", "frontier","roam","range","valley","eagles"].map(async (name) => {
-      const res = await fetch(new URL(name + ".nexus", import.meta.url));
-      if (!res.ok) throw Error("Missing " + name + " factory");
-      docs[name] = await res.json();
-    }),
-  );
+  const docs = await readFactories();
   const saved = readSave(storage);
   engine = await openGame({ ...docs, operations: [...artOps,placementOp], state: saved.state });
   game = engine.n.campaign;
   s = game.getState();
   try {
-    if (
-      !navigator.gpu &&
-      !document.createElement("canvas").getContext("webgl2")
-    )
-      scene = backupView();
-    else scene = await createVista(engine, docs, root, pick, settings, sound);
+    scene = await createVista(engine, docs, root, pick, settings, sound);
   } catch (error) {
     console.warn("Using simplified board", error);
     scene = backupView();
@@ -1532,9 +1438,7 @@ async function boot() {
     kit("presentation", () => ({ frame: paint, stats: () => scene.stats() })),
   );
   engine.installKit(kit("orders", () => ({ pick, action })));
-  document.addEventListener("click", (e) =>
-    engine.n.orders.action(e.target.closest("[data-ui]")?.dataset.ui),
-  );
+
   sheet.oninput = (e) => {
     const k = e.target.dataset.option;
     if (!Object.hasOwn(settings, k)) return;
@@ -1612,9 +1516,11 @@ async function boot() {
   document.body.classList.toggle("still", !settings.motion);
   hasSave = !!saved.state;
   map = game.getMap();
-  displayTitle(true);
-  await engine.n.presentation.frame();
-  $("boot").hidden = true;
+  // The title has its own background. The first 3D frame belongs to the
+  // actual campaign, including a returning player's saved battlefield.
+  scene.title?.(true);
+  showMenu(true, hasSave, s, map);
+  syncScene();
   if (!storage) $("storage").hidden = false;
   if (saved.backup && hasSave)
     $("entry").querySelector(".save").textContent += " · Recovered";
@@ -1622,9 +1528,6 @@ async function boot() {
     getState: game.getState,
     stats: () => engine.n.presentation.stats(),
   });
+  handOverMenu((id) => engine.n.orders.action(id), hasSave);
 }
-boot().catch((err) => {
-  console.error(err);
-  $("boot").querySelector("small").textContent =
-    "Unable to prepare the field. " + err.message;
-});
+boot().catch(startupError);

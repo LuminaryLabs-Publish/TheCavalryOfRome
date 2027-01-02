@@ -172,11 +172,17 @@ export async function createVista(
     poseEnd = 0,
     pendingPose = 0,
     skin = 1;
-  let canvas = document.createElement("canvas");
+  const canvas = document.createElement("canvas");
   const scene = new T.Scene(),
     view = new T.OrthographicCamera(-10, 10, 7, -7, 0.1, 95);
+  // Use the actual game canvas for capability detection. A separate
+  // WebGL probe would allocate a second graphics context at startup.
+  const context = navigator.gpu ? undefined : canvas.getContext("webgl2", {
+    antialias: true, alpha: true, depth: true, stencil: false,
+  });
+  if (context === null) throw Error("WebGL2 unavailable");
   const renderer = new T.WebGPURenderer({
-    canvas,
+    canvas, context,
     antialias: true,
     forceWebGL: !navigator.gpu,
   });
@@ -819,6 +825,8 @@ export async function createVista(
   async function show(s, world, choices = {}) {
     if (building) return;
     building = true;
+    // Overview and ordinary battles can use the smaller meshes immediately.
+    const hero = book?.warm();
     const loading = !atTitle && !valley.active;
     if (loading) {
       holder.classList.add("opening-valley");
@@ -826,6 +834,7 @@ export async function createVista(
       await new Promise((r) => requestAnimationFrame(r));
     }
     try {
+      if (s.phase === "victory") await hero;
       await present(s, world, choices);
     } finally {
       building = false;
@@ -1056,7 +1065,7 @@ export async function createVista(
   }
   function stageFilm() {
     if (!rig || !map || !models) return;
-    const token = atTitle || finale ? map.id + "/" + finale : "";
+    const token = finale ? map.id + "/" + finale : "";
     if (token === filmToken) return;
     filmToken = token;
     clear(pageant);
@@ -1097,9 +1106,13 @@ export async function createVista(
     }
     return units;
   }
+  // Do not stack idle frames behind a cold shader or a slow WebGL driver.
+  // Poll without blocking. A pending command or camera move always wins.
+  const gl = renderer.backend.isWebGLBackend ? renderer.getContext() : null;
+  let submittedFrame;
   function animate(now) {
     raf = requestAnimationFrame(animate);
-    if (building) return;
+    if (building || atTitle) return;
     if (rider) {
       if (!document.hidden && rider.frame(now)) {
         const { memory, render } = renderer.info;
@@ -1114,7 +1127,7 @@ export async function createVista(
       return;
     }
     if (!active || !rig || document.hidden || !w || !h) return;
-    const cinema = atTitle || finale,
+    const cinema = finale,
       elapsed = now - last;
     if (!cinema && terrainMode && !marching) {
       if (held.size && !document.querySelector("dialog[open]")) {
@@ -1133,6 +1146,14 @@ export async function createVista(
       (!settings.motion || elapsed < (playing ? 12 : low ? 31 : 15))
     )
       return;
+    if (submittedFrame) {
+      if (
+        !dirty && !playing && !marching &&
+        gl.clientWaitSync(submittedFrame, 0, 0) === gl.TIMEOUT_EXPIRED
+      ) return;
+      gl.deleteSync(submittedFrame);
+      submittedFrame = null;
+    }
     if (last && settings.motion && elapsed > 0 && !document.querySelector("dialog[open]")) {
       recentMs = 0.9 * recentMs + 0.1 * Math.min(450, elapsed);
       samples = recentMs > 45 ? samples + 1 : 0;
@@ -1214,6 +1235,8 @@ export async function createVista(
     const submitted = performance.now();
     if (!cinema && terrainMode) valley.draw(now, low || !settings.detail);
     else renderer.render(scene, cinema ? film : view);
+    if (gl && settings.motion && !cinema)
+      submittedFrame = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     metrics = {
       submitMs: +(performance.now() - submitted).toFixed(2),
       geometries: renderer.info.memory.geometries,
@@ -1375,8 +1398,12 @@ export async function createVista(
   return {
     title(on) {
       atTitle = on;
+      cancelAnimationFrame(raf);
+      if (submittedFrame) gl.deleteSync(submittedFrame);
+      submittedFrame = null;
+      if (!on) raf = requestAnimationFrame(animate);
       held.clear();
-      stageFilm();
+      last = 0;
       labels.hidden = on;
       startTime = on ? -9999 : performance.now();
       sun.shadow.needsUpdate = true;
@@ -1464,8 +1491,8 @@ export async function createVista(
       sculpted: book?.hero.size ?? 0,
       playModels: book?.play.size ?? 0,
       distantTrees: book?.far.size ?? 0,
-      ...metrics,
-      ...(terrainMode ? { world: valley.stats(), soldiers:(rankLayer?.count()??0)+reliefCount, reserves:reliefCount } : {}),
+      ...(atTitle ? {screen: "title", triangles: 0, calls: 0, detailTier, resolution: [canvas.width, canvas.height]} : metrics),
+      ...(!atTitle && terrainMode ? { world: valley.stats(), soldiers:(rankLayer?.count()??0)+reliefCount, reserves:reliefCount } : {}),
       ...(rider ? { screen: "ride", ride: rider.stats() } : {}),
     }),
   };

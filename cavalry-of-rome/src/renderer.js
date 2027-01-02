@@ -1,8 +1,7 @@
 import * as THREE from "three";
 import { classifyEncounterTerrainCell } from "./encounter-terrain.js";
 
-const WORLD_SIZE = 18000;
-const TERRAIN_SEGMENTS = 520;
+import { WORLD_SIZE, TERRAIN_SEGMENTS, terrainHeight } from "./terrain-samples.mjs";
 const THEATER_SCALE = 2.55;
 const REGIONAL_OBJECT_SCALE = 0.34;
 
@@ -223,20 +222,6 @@ const OWNER_LABELS = {
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
-}
-
-function terrainHeight(x, z) {
-  const ridge = Math.sin(x * 0.0038) * 62 + Math.cos(z * 0.0031) * 58;
-  const farHills = Math.sin((x + z) * 0.00165) * 150;
-  const fineFold = Math.sin(x * 0.011 + z * 0.0045) * 19 + Math.cos(z * 0.009 - x * 0.0032) * 16;
-  const crag = Math.sin((x - z) * 0.018) * Math.cos((x + z) * 0.0085) * 11;
-  const foothillRibs = Math.sin(x * 0.026 + z * 0.013) * Math.sin(z * 0.017 - x * 0.006) * 9;
-  const erodedCuts = -18 * Math.max(0, Math.sin(x * 0.0065 + z * 0.013)) ** 2;
-  const terrace = Math.sin((ridge + farHills) * 0.18 + x * 0.002) * 5.5;
-  const valley = -165 * Math.exp(-((x + 215) ** 2) / 460000);
-  const riverCut = -74 * Math.exp(-((x + 205 + Math.sin(z * 0.0018) * 220) ** 2) / 115000);
-  const roadShelf = -18 * Math.exp(-(x ** 2) / 850000);
-  return ridge + farHills + fineFold + crag + foothillRibs + erodedCuts + terrace + valley + riverCut + roadShelf;
 }
 
 function terrainNormal(x, z) {
@@ -493,26 +478,28 @@ function createTerrainShaderMaterial() {
   });
 }
 
-function createTerrain() {
+function createTerrain(survey) {
   const geometry = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, TERRAIN_SEGMENTS, TERRAIN_SEGMENTS);
   geometry.rotateX(-Math.PI / 2);
 
   const position = geometry.attributes.position;
-  const colors = [];
-
+  // The campaign applies its final biome colours after the temple carve.
+  // Legacy callers still get the original intermediate palette here.
+  const colors = survey ? null : new Float32Array(position.count * 3);
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i);
     const z = position.getZ(i);
-    const height = terrainHeight(x, z);
+    const height = survey?.heights?.[i] ?? terrainHeight(x, z);
+    position.setY(i, height);
+    if (!colors) continue;
     const slope = Math.abs(terrainHeight(x + 10, z) - terrainHeight(x, z + 10));
     const slopeTint = clamp(1.12 - slope * 0.011, 0.56, 1.1);
     const color = colorForHeight(height, slopeTint, x, z, slope);
 
-    position.setY(i, height);
-    colors.push(color.r, color.g, color.b);
+    color.toArray(colors, i * 3);
   }
 
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  if (colors) geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
 
   const material = createTerrainShaderMaterial();
@@ -1918,28 +1905,21 @@ function seededRandom(seed) {
   return Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
 }
 
-function distanceToCurve2D(curve, x, z, samples = 80) {
-  let best = Infinity;
-
-  for (let i = 0; i <= samples; i += 1) {
-    const point = curve.getPoint(i / samples);
-    const dx = point.x - x;
-    const dz = point.z - z;
-    best = Math.min(best, Math.sqrt(dx * dx + dz * dz));
-  }
-
-  return best;
-}
-
+// Sample the same 81 points per immutable curve once. Thousands of trees
+// and rocks use these exact clearance tests during the first survey.
+let riverSamples;
 function isNearRiver(x, z, clearance = 86) {
-  const mainCurve = createCurve(MAIN_RIVER_POINTS);
-  const branchCurve = createCurve(BRANCH_RIVER_POINTS);
-  if (distanceToCurve2D(mainCurve, x, z) < clearance || distanceToCurve2D(branchCurve, x, z) < clearance * 0.65) {
-    return true;
-  }
-
-  for (const riverSystem of ADDITIONAL_RIVER_SYSTEMS) {
-    if (distanceToCurve2D(createCurve(riverSystem.points), x, z) < clearance * 0.74) return true;
+  riverSamples ??= [MAIN_RIVER_POINTS, BRANCH_RIVER_POINTS, ...ADDITIONAL_RIVER_SYSTEMS.map(r => r.points)]
+    .map((points, i) => ({
+      path: createCurve(points).getPoints(80),
+      scale: i === 0 ? 1 : i === 1 ? 0.65 : 0.74,
+    }));
+  for (const {path,scale} of riverSamples) {
+    const margin = clearance * scale;
+    for (const point of path) {
+      const dx = point.x - x, dz = point.z - z;
+      if (Math.abs(dx) < margin && Math.sqrt(dx * dx + dz * dz) < margin) return true;
+    }
   }
 
   for (const lake of LAKE_DEFINITIONS) {
@@ -3288,10 +3268,10 @@ async function createGpuRenderer(canvas) {
 }
 
 // Both entry points run the full survey in the original order and units.
-export function buildLandscape(scene) {
+export function buildLandscape(scene, survey = null) {
   scene.fog = new THREE.FogExp2("#9ba99d", 0.00017);
   const sky = createSkyDome();
-  const terrain = createTerrain();
+  const terrain = createTerrain(survey);
   scene.add(sky);
   scene.add(createSunDisc());
   scene.add(terrain);

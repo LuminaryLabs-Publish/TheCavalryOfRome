@@ -16,6 +16,7 @@
       type="font/woff"
       crossorigin
     />
+    <link rel="preload" as="image" href="./imperium/opening.webp" fetchpriority="high" />
     <link rel="stylesheet" href="./imperium/style.css" />
     <link rel="stylesheet" href="./imperium/settlement.css" />
     <link rel="stylesheet" href="./imperium/frontier.css" />
@@ -23,6 +24,14 @@
     <link rel="stylesheet" href="./imperium/valley.css" />
     <link rel="stylesheet" href="./imperium/eagles.css" />
     <script type="importmap">{"imports":{"three":"./vendor/graphics.mjs"}}</script>
+    <link rel="modulepreload" href="./imperium/opening.mjs" />
+    <link rel="modulepreload" href="./imperium/interface.mjs" />
+    <link rel="modulepreload" href="./imperium/war.mjs" />
+    <link rel="modulepreload" href="./imperium/sound.mjs" />
+    <link rel="modulepreload" href="./imperium/main.mjs" />
+    <link rel="modulepreload" href="./imperium/valley-ground.mjs" fetchpriority="low" />
+    <link rel="modulepreload" href="./vendor/runtime.mjs" />
+    <link rel="modulepreload" href="./vendor/graphics.mjs" />
   </head>
   <body class="at-title">
     <header>
@@ -74,6 +83,9 @@
         >Preparing the field…</small
       >
     </div>
-    <script type="module" src="./imperium/main.mjs"></script>
+    <script type="module">
+      import { startupError } from "./imperium/opening.mjs";
+      import("./imperium/main.mjs").catch(startupError);
+    </script>
   </body>
 </html>

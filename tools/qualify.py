@@ -51,7 +51,7 @@ def qualify(driver, mode, suites):
               localStorage.setItem("rome.options", JSON.stringify({detail:false}))
             }""" % seed)
             page.goto(url)
-            page.wait_for_function("window.GameHost && GameHost.stats().screen==='film'")
+            page.wait_for_function("window.GameHost && GameHost.stats().screen==='title'")
             assert page.evaluate("GameHost.stats().provider") == ("WebGPU" if gpu else "WebGL2")
             assert page.evaluate("GameHost.getState()") == fixtures[name]["state"]
             page.locator('[data-ui=continue]').click()

@@ -159,6 +159,9 @@ button.start:hover {
   background: radial-gradient(circle at 50% 40%, #4d2322, #1e1b20 60%);
   font: 700 2rem var(--serif);
 }
+#title[aria-busy] ~ #boot {
+  background: #161722b8;
+}
 #boot img {
   width: 108px;
   margin: 0 auto 20px;
@@ -184,7 +187,8 @@ button.start:hover {
 #title {
   background:
     linear-gradient(90deg, #130f1870, transparent 63%),
-    linear-gradient(0deg, #150f1790, transparent 19%);
+    linear-gradient(0deg, #150f1790, transparent 19%),
+    #4a3827 url(opening.webp) 70% center / cover no-repeat;
   display: flex;
   align-items: flex-start;
   padding-left: max(var(--side), 8vw);
@@ -196,7 +200,7 @@ button.start:hover {
   filter: drop-shadow(0 10px 17px #211013a8);
   width: clamp(335px, 31vw, 515px);
   container-type: inline-size;
-  animation: lower 0.7s ease-out both;
+  animation: lower 0.34s ease-out both;
 }
 .drape {
   position: absolute;
@@ -1146,6 +1150,9 @@ dialog[open] {
 dialog::backdrop {
   background: #100f15a8;
   backdrop-filter: blur(3px);
+}
+.at-title dialog::backdrop {
+  backdrop-filter: none;
 }
 dialog h2 {
   font: 700 clamp(31px, 5vw, 39px) / 1.04 var(--serif);

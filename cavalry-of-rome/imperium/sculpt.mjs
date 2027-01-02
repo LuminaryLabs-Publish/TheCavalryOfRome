@@ -31,27 +31,34 @@ export function readTier(buffer) {
   return entries;
 }
 
+async function tierFile(tier) {
+  try {
+    const res = await fetch(new URL("./meshes/" + tier + ".nmb", import.meta.url),
+      {priority: tier === "hero" ? "low" : "auto"});
+    if (!res.ok) throw Error(res.statusText);
+    const decoded = res.body.pipeThrough(new DecompressionStream("gzip"));
+    const data = readTier(await new Response(decoded).arrayBuffer());
+    if (data.size !== (tier === "far" ? 9 : 83))
+      throw Error("Incomplete mesh set");
+    return data;
+  } catch (err) {
+    console.warn("Blender tier unavailable", tier, err.message);
+    return new Map();
+  }
+}
+
 export async function loadSculptures() {
-  const entries = await Promise.all(
-    ["play", "far", "hero"].map(async (tier) => {
-      try {
-        const res = await fetch(
-          new URL("./meshes/" + tier + ".nmb", import.meta.url),
-        );
-        if (!res.ok) throw Error(res.statusText);
-        const decoded = res.body.pipeThrough(new DecompressionStream("gzip"));
-        const data = readTier(await new Response(decoded).arrayBuffer());
-        if (data.size !== (tier === "far" ? 9 : 83))
-          throw Error("Incomplete mesh set");
-        return [tier, data];
-      } catch (err) {
-        console.warn("Blender tier unavailable", tier, err.message);
-        return [tier, new Map()];
-      }
-    }),
-  );
-  const book = Object.fromEntries(entries);
-  return book.play.size ? book : null;
+  const [play,far] = await Promise.all(["play","far"].map(tierFile));
+  if (!play.size) return null;
+  // Start the close-up download alongside the first world build. Every
+  // model has a playable mesh if the larger pack is late or unavailable.
+  let pending;
+  return {
+    play, far, hero: new Map(),
+    warm() {
+      return pending ??= tierFile("hero").then(data => {this.hero=data;});
+    }
+  };
 }
 
 function prepare(record, parts, actor, hero, id) {

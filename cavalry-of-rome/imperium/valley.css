@@ -16,7 +16,7 @@
   display: grid;
   place-content: center;
   z-index: 8;
-  background: linear-gradient(#1d292c99, #101f24ee);
+  background: linear-gradient(#1d292c99, #101f24ee), url("./opening.webp") 70% center / cover;
   color: #ffe4ac;
   font:
     italic 23px Georgia,

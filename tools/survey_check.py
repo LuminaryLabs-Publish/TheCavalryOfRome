@@ -27,15 +27,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
     Thread(target=server.serve_forever,daemon=True).start()
     browser=p.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-gpu-watchdog"])
     results=[]
-    for ver in ("original","campaign"):
+    for ver in ("original","inline","campaign"):
         page=browser.new_page(viewport={"width":1280,"height":720})
         page.on("pageerror",lambda e:print(e.stack))
         page.on("response",lambda r: print(r.status,r.url,flush=True) if r.status>=400 else None)
         page.on("console",lambda m: print(m.text[:180],flush=True) if m.type=="error" else None)
-        page.goto(f"http://127.0.0.1:{server.server_port}/{ver}.html")
-        info=page.evaluate("""async original=>{
+        entry="original" if ver=="original" else "campaign"
+        page.goto(f"http://127.0.0.1:{server.server_port}/{entry}.html")
+        info=page.evaluate("""async version=>{
           let geo;
-          if(original){
+          if(version==="original"){
             const {createRenderer}=await import('./visual-upgrade-renderer.js');
             const {scene,renderer,camera}=await createRenderer(document.querySelector('canvas'));
             camera.lookAt(620+Math.sin(-.08)*Math.cos(.72),2100-Math.sin(.72),4700-Math.cos(-.08)*Math.cos(.72));
@@ -43,13 +44,18 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             renderer.render(scene,camera);
           }else{
             const {originalSurvey}=await import('./imperium/valley-ground.mjs');
-            geo=originalSurvey({}).atlas.terrain.geometry;
+            const {takeSurvey}=await import('./imperium/survey-loader.mjs');
+            if(version==="inline")window.Worker=undefined;
+            const samples=await takeSurvey();
+            if(version==="campaign" && samples.heights?.length!==271441)throw Error("Missing worker grid");
+            if(version==="inline" && samples.heights)throw Error("Expected inline sampling");
+            geo=originalSurvey({},samples).atlas.terrain.geometry;
           }
           const hash=async a=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",a)),b=>b.toString(16).padStart(2,"0")).join("");
           const result={index:await hash(geo.index.array)};
           for(const k of ["position","normal","color"])result[k]=await hash(geo.attributes[k].array);
           return result;
-        }""",ver=="original")
+        }""",ver)
         print(ver,info,flush=True)
         if ver=="original" and os.getenv("CAPTURE"):
             page.screenshot(path=str(Path(os.environ["CAPTURE"])/"original.jpg"),quality=92)
@@ -94,6 +100,6 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
             assert metrics["maxGap"] < .01
         results.append(info)
         page.close()
-    assert results[0]==results[1]
+    assert results[0]==results[1]==results[2]
     browser.close()
     server.shutdown()
